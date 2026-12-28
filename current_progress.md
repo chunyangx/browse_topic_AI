@@ -4,10 +4,10 @@ Sources: [assignment brief](engineering_case_study.md), [technical specification
 
 ## Resume in the next thread
 
-- Next: **Milestone 2, step 2: real recent-news search**. Read the assignment brief and technical specification before changing the backend; the agreed UI workflow and API boundary are in the acceptance map. The PostgreSQL repository supports attaching existing analysis statuses, but production search and analysis routes are not wired yet.
-- The local UI checkpoint is commit `1ee7a32` (not pushed in this thread). The Railway skeleton and the local demo are separate entry points: `backend.main:app` serves the skeleton; `demo.main:app` adds the mock API. To reopen the mock, run `python -m uvicorn demo.main:app --port 8013` in the workspace environment if it is not already running, and search for `rail`.
+- Next: **Milestone 2, step 3: real analysis and retrieval**. Real read-only search is wired locally. The POST still needs server-controlled article-handle resolution; analysis and retrieval HTTP routes are not wired in the standard app.
+- The local UI checkpoint is commit `1ee7a32`. `backend.main:app` now serves real search when configured locally; Railway is still on the deployment skeleton. The separate `demo.main:app` serves the mock workflow. To reopen the mock, run `python -m uvicorn demo.main:app --port 8013` and search for `rail`.
 - The technical specification and assignment brief are local untracked files; preserve and read them even though they are not in the UI checkpoint commit. Use the same workspace or carry those files over if changing workspaces.
-- Do not repeat the UI mock build or assume real services are wired up. The PostgreSQL slice has passed its local checks with fake inference. Next, verify GNews access and search with stored analysis statuses; protected Railway deployment remains gated on the complete workflow. Nothing was pushed or deployed in the database thread.
+- Protected Railway deployment remains gated on the complete workflow. Nothing in the real search slice was pushed or deployed.
 
 ## Milestone 1 — deployment skeleton (complete)
 
@@ -33,10 +33,11 @@ Implementation: `5f233f5`. Additional cross-row isolation test: `09e0f3b`.
 ### 2. Real recent-news search
 
 - [x] Verify GNews access with a small live smoke test. On 2026-12-28, one direct `GET /api/v4/search` for `energy` with `lang=en`, `max=3`, explicit rolling 30-day bounds and `sortby=publishedAt` returned HTTP 200. All three articles had the expected fields, were newest-first, and were within the window and at least 12 hours old. No retries. The [published free-tier limits](https://gnews.io/pricing) were checked separately; the test did not attempt to exhaust the quota. This verifies provider access, not the app integration.
-- [ ] Implement read-only `GET /api/news?q=…`: validate trimmed input, query explicit rolling 30-day publication bounds, request newest-first sorting, and return source, publication time, excerpt and original link. Attach per-article `search_state` (`null` when no PostgreSQL record exists, otherwise `{id, status}`) without writing to PostgreSQL or initiating inference.
-  - The demo API and frontend already use this contract (`8123e32`; both demo tests passed). Production search is not yet wired.
+- [x] Implement read-only `GET /api/news?q=…`: validate trimmed input, query explicit rolling 30-day publication bounds, request newest-first sorting, and return source, publication time, excerpt and original link. Attach per-article `search_state` (`null` when no PostgreSQL record exists, otherwise `{id, status}`) without writing to PostgreSQL or initiating inference.
+  - The real route uses the same contract as the demo (`8123e32`). The full suite passed 23 tests with disposable PostgreSQL 16, including an HTTP check that reads a completed status without inserting a row for an unanalysed article.
 - [ ] Preserve the frontend contract: the returned article handle must resolve to server-controlled article material without accepting a client-supplied URL to fetch. Treat provider fields as untrusted data and render text and links safely.
-- [ ] Verify real results in the browser, chronological ordering, visible 30-day and 12-hour-delay disclosures, retained search context, and useful handling of empty results, invalid queries, timeouts and quota/provider errors.
+- [x] Verify real results in the browser: one live search for `energy` returned 10 articles newest first, with the coverage and delay notices visible. Selecting the first article showed its excerpt and publisher link without losing the results or initiating inference.
+- [x] Exercise empty, invalid, timeout and quota/provider responses in automated HTTP tests with mocked provider responses. Browser error-state checks against real quota exhaustion were not run.
 
 ### 3. Real analysis, retrieval and bookmarks
 

@@ -1,6 +1,6 @@
 # Browse Topic AI
 
-A shared workspace for discovering recent news and retrieving AI article analyses. The current UI checkpoint runs against a local mock API. The standard Railway entry point still only provides the deployment skeleton; it does not use news or AI credentials.
+A shared workspace for discovering recent news and retrieving AI article analyses. The standard app supports real news search with GNews and PostgreSQL status lookup. The local demo exercises the full workflow with fictional data while real AI analysis and retrieval routes are being built.
 
 ## Try the local UI demo
 
@@ -38,6 +38,8 @@ python -m uvicorn backend.main:app
 ```
 
 Replace the example URL if using another database. Alternatively, add `DATABASE_URL` to your existing local `.env` without overwriting other settings; see [.env.example](.env.example). Environment variables take precedence over that file. Schema setup creates the initial table if missing; it does not migrate existing tables.
+
+Set `GNEWS_API_KEY` in the server environment or local `.env` for real search. If you previously stored it as `GNNEWS_API_KEY`, rename that variable locally. `GET /api/news?q=…` returns English-language articles from the last 30 days, newest first, and looks up each article's `search_state` without saving results or calling AI. A search makes one GNews request, with no automatic retries. Do not expose the configured provider-backed endpoint publicly before reviewer access protection is in place.
 
 Open <http://127.0.0.1:8000/> for the frontend and <http://127.0.0.1:8000/api/health> for the database connectivity check. The health endpoint runs `SELECT 1`, returns 200 when connected and 503 otherwise, and never returns connection details.
 

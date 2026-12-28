@@ -4,11 +4,14 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import text, update
+from fastapi.testclient import TestClient
+from sqlalchemy import select, text, update
 
+from backend.api import news
 from backend.db.analyses import AnalysisRepository
 from backend.db.connection import open_database
 from backend.db.schema import analyses, metadata
+from backend.main import create_app
 from backend.services.analysis import AnalysisService
 from backend.services.contracts import Article, article_identity
 
@@ -58,6 +61,31 @@ def test_url_identity_normalizes_without_merging_distinct_resources():
     assert article_identity("HTTPS://EXAMPLE.COM:443/news/rail#story") == article().id
     assert article_identity("https://example.com/news/rail?edition=2") != article().id
     assert article_identity("https://example.com/News/rail") != article().id
+
+
+def test_search_reads_existing_postgresql_status_without_creating_rows(database, monkeypatch):
+    engine = open_database(database)
+    repository = AnalysisRepository(engine)
+    existing = article()
+    unknown = article("https://example.com/news/unknown")
+    metadata.create_all(engine)
+    token = repository.claim(existing, timedelta(seconds=60))
+    assert repository.finish(existing.id, token, output())
+    monkeypatch.setenv("DATABASE_URL", database.render_as_string(hide_password=False))
+    monkeypatch.setenv("GNEWS_API_KEY", "fixture-key")
+    monkeypatch.setattr(news, "search_news", lambda query, key: [existing, unknown])
+
+    try:
+        with TestClient(create_app()) as client:
+            response = client.get("/api/news", params={"q": "rail"})
+            assert response.status_code == 200
+            stored, unprocessed = response.json()["articles"]
+            assert stored["search_state"] == {"id": existing.id, "status": "completed"}
+            assert unprocessed["search_state"] is None
+        with engine.connect() as connection:
+            assert connection.execute(select(analyses.c.id)).scalars().all() == [existing.id]
+    finally:
+        engine.dispose()
 
 
 def test_same_article_has_one_owner_other_articles_proceed_and_restart_reuses(database):

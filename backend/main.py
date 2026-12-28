@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.api.news import router as news_router
 from backend.db.connection import open_database
 
 
@@ -67,6 +68,8 @@ def create_app(*, demo=False):
     app.state.demo = demo
     app.mount("/static", StaticFiles(directory=FRONTEND / "static"), name="static")
     app.include_router(router)
+    if not demo:
+        app.include_router(news_router)
     return app
 
 
