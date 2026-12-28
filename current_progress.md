@@ -4,7 +4,7 @@ Sources: [assignment brief](engineering_case_study.md), [technical specification
 
 ## Resume in the next thread
 
-- Next: **Milestone 2, step 3: real analysis and retrieval**. Real read-only search is wired locally. The POST still needs server-controlled article-handle resolution; analysis and retrieval HTTP routes are not wired in the standard app.
+- Next thread: **Milestone 2, step 3: real analysis and retrieval**. Real read-only search is wired locally (`223c2bf`); the [README](README.md#run-locally) documents how to run and smoke-test it. Start with the [article-ID handoff](design.md#handoff-to-real-analysis). Snapshot resolution, POST and retrieval HTTP routes are not wired in the standard app.
 - The local UI checkpoint is commit `1ee7a32`. `backend.main:app` now serves real search when configured locally; Railway is still on the deployment skeleton. The separate `demo.main:app` serves the mock workflow. To reopen the mock, run `python -m uvicorn demo.main:app --port 8013` and search for `rail`.
 - The technical specification and assignment brief are local untracked files; preserve and read them even though they are not in the UI checkpoint commit. Use the same workspace or carry those files over if changing workspaces.
 - Protected Railway deployment remains gated on the complete workflow. Nothing in the real search slice was pushed or deployed.

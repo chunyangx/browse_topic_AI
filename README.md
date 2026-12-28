@@ -43,6 +43,10 @@ Set `GNEWS_API_KEY` in the server environment or local `.env` for real search. I
 
 Open <http://127.0.0.1:8000/> for the frontend and <http://127.0.0.1:8000/api/health> for the database connectivity check. The health endpoint runs `SELECT 1`, returns 200 when connected and 503 otherwise, and never returns connection details.
 
+To smoke-test real search, submit `energy` once and select a result. Check newest-first timestamps, the 30-day and 12-hour disclosures, the excerpt, and the original publisher link. The [API docs](http://127.0.0.1:8000/docs) also expose the search route. GNews's free tier allows 100 requests per day; use mocks for routine tests instead of repeating live searches.
+
+**Current boundary:** Real search and article selection work locally. Real analysis creation and retrieval are not wired; use the local demo to exercise those UI flows. The future analysis request will send only the article ID from search, not a URL or excerpt for the server to trust. The original link is for the reader's browser, not for backend fetching. See [design.md](design.md) and [current_progress.md](current_progress.md) for the contract and handoff.
+
 ## Tests
 
 ```sh
@@ -54,6 +58,6 @@ Use a disposable PostgreSQL database with permission to create schemas. The pers
 ## Deploy on Railway
 
 1. Use the linked GitHub app service at the repository root. Add PostgreSQL in the same environment.
-2. In the **app service** variables, set `DATABASE_URL` to `${{Postgres.DATABASE_URL}}` (use the actual database service name). No provider keys are needed.
+2. In the **app service** variables, set `DATABASE_URL` to `${{Postgres.DATABASE_URL}}` (use the actual database service name). No provider keys are needed for the deployed skeleton. Enable provider-backed search only after reviewer access protection is in place.
 3. Deploy the intended commit from the linked branch. [railway.toml](railway.toml) runs the initial schema setup as a pre-deploy command on the app service, then starts Uvicorn on Railway’s port and uses `/api/health` for readiness.
 4. Generate a public HTTPS domain for the app service if one is not already assigned. Follow the [manual verification checklist](current_progress.md) before marking the milestone complete.

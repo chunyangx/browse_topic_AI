@@ -20,6 +20,10 @@ The [technical specification](TECHNICAL_SPEC.md) defines the product and final a
 - `perspectives` contains `public_perception`, `article_tone` and `business_impact`, each with a `label` and `rationale`. For business impact, an applicable result carries a `target`; an inapplicable result uses null for both label and target. Dates are timezone-aware ISO 8601 strings.
 - HTTP errors provide a human-readable `detail` where possible. The UI handles read and generation failures separately and bounds processing polls instead of automatically repeating a POST.
 
+### Handoff to real analysis
+
+The ordinary app currently serves real search and health; the analysis endpoints above are exercised only by the demo. The real search ID identifies the publisher URL but does not itself contain the excerpt. The next slice must define how the server retains or resolves the GNews snapshot by ID, including what happens when that snapshot is unavailable. A missing snapshot must not trigger inference or a fetch of a browser-supplied URL. The POST body must not supply the article URL or excerpt as the source of truth. Browsing a publisher link is separate: the frontend opens HTTP(S) links in the reader's browser and renders provider text as plain text.
+
 The demo stores records only in one process; browser reloads retain them, but restarting the server resets them. Demo coordination does not establish the final PostgreSQL concurrency guarantees. The ordinary Railway entry point does not load the demo API or fixtures.
 
 ## Personal bookmarks (optional enhancement brought forward)
