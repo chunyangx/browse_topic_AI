@@ -14,7 +14,7 @@ def test_home_serves_static_assets(monkeypatch):
         assert "text/html" in home.headers["content-type"]
         for asset, media_type in [
             ("/static/styles.css", "text/css"),
-            ("/static/health.js", "javascript"),
+            ("/static/workspace.js", "javascript"),
         ]:
             assert asset in home.text
             response = client.get(asset)

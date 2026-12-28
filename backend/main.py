@@ -3,8 +3,8 @@ from os import getenv
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
@@ -38,16 +38,21 @@ async def lifespan(app: FastAPI):
             app.state.database.dispose()
 
 
-app = FastAPI(lifespan=lifespan)
-app.mount("/static", StaticFiles(directory=FRONTEND / "static"), name="static")
+router = APIRouter()
 
 
-@app.get("/", include_in_schema=False)
-def home():
+@router.get("/", include_in_schema=False)
+def home(request: Request):
+    if request.app.state.demo:
+        html = (FRONTEND / "index.html").read_text(encoding="utf-8")
+        return HTMLResponse(html.replace("<!-- demo-notice -->", (
+            '<p class="demo-notice">Local demo · Fictional articles and simulated analysis. '
+            'History resets when the server restarts.</p>'
+        )))
     return FileResponse(FRONTEND / "index.html")
 
 
-@app.get("/api/health", responses={503: {"description": "PostgreSQL unavailable"}})
+@router.get("/api/health", responses={503: {"description": "PostgreSQL unavailable"}})
 def health(request: Request):
     database = request.app.state.database
     if database is not None:
@@ -61,3 +66,14 @@ def health(request: Request):
         status_code=503,
         content={"status": "unavailable", "postgresql": "unavailable"},
     )
+
+
+def create_app(*, demo=False):
+    app = FastAPI(lifespan=lifespan)
+    app.state.demo = demo
+    app.mount("/static", StaticFiles(directory=FRONTEND / "static"), name="static")
+    app.include_router(router)
+    return app
+
+
+app = create_app()

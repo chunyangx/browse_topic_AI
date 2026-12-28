@@ -1,6 +1,18 @@
 # Browse Topic AI
 
-A shared workspace for discovering recent news and retrieving AI article analyses. Milestone 1 only verifies that FastAPI serves the frontend and can reach PostgreSQL. It does not use news or AI credentials.
+A shared workspace for discovering recent news and retrieving AI article analyses. The current UI checkpoint runs against a local mock API. The standard Railway entry point still only provides the deployment skeleton; it does not use news or AI credentials.
+
+## Try the local UI demo
+
+After installing the dependencies below, run:
+
+```sh
+python -m uvicorn demo.main:app --port 8012
+```
+
+Open <http://127.0.0.1:8012/> and search for `rail`. Select an article, pick a perspective, and click **Analyse Article**. Open **Saved Analyses** to find the result alongside an older example that does not appear in search. Reloading the page retains the demo results; restarting the server resets them. All articles, links and assessments are fictional examples. No database or API keys are needed for the demo workflows.
+
+To check a failure or empty state, set `DEMO_SCENARIO` before running the same command: `analysis-error` fails the first analysis per article (retry succeeds), `search-error` returns a search error, and `empty` starts without saved analyses. See [design.md](design.md) for the HTTP contract and acceptance checks.
 
 ## Run locally
 
@@ -24,7 +36,7 @@ python -m uvicorn backend.main:app
 
 Replace the example URL if using another database. Alternatively, add `DATABASE_URL` to your existing local `.env` without overwriting other settings; see [.env.example](.env.example). Environment variables take precedence over that file. No schema setup is required yet.
 
-Open <http://127.0.0.1:8000/>. The page should report “PostgreSQL is reachable.” `GET /api/health` checks connectivity with `SELECT 1`, returns 200 when connected and 503 otherwise, and never returns connection details.
+Open <http://127.0.0.1:8000/> for the frontend and <http://127.0.0.1:8000/api/health> for the database connectivity check. The health endpoint runs `SELECT 1`, returns 200 when connected and 503 otherwise, and never returns connection details.
 
 ## Tests
 

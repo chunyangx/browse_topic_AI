@@ -6,13 +6,55 @@
     <title>Browse Topic AI</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/static/styles.css">
-    <script src="/static/health.js" defer></script>
+    <script type="module" src="/static/workspace.js"></script>
   </head>
   <body>
-    <main>
-      <h1>Browse Topic AI</h1>
-      <p>Deployment check</p>
-      <p id="database-status" role="status">Checking PostgreSQL…</p>
+    <header class="site-header">
+      <div class="frame header-inner">
+        <span class="brand">Browse Topic <strong>AI</strong></span>
+        <nav aria-label="Workspace">
+          <a href="#search" aria-current="page">Search News</a>
+          <a href="#saved">Saved Analyses</a>
+        </nav>
+      </div>
+    </header>
+    <main class="frame">
+      <!-- demo-notice -->
+      <section id="search" aria-labelledby="search-title">
+        <div class="view-header">
+          <h1 id="search-title">Search news</h1>
+          <form id="search-form" role="search">
+            <label for="query" class="sr-only">Topic or keyword</label>
+            <input id="query" name="q" type="search" placeholder="Enter a topic or keyword" required maxlength="120" aria-describedby="coverage">
+            <button class="primary" type="submit">Search</button>
+          </form>
+          <p class="muted" id="coverage">Search news from the last 30 days. News is provided with a 12-hour publication delay.</p>
+        </div>
+        <div class="columns">
+          <section aria-labelledby="results-title">
+            <h2 id="results-title" tabindex="-1">Search results</h2>
+            <p class="muted">Newest first · Ordered by publication date, not relevance. Only article excerpts are available.</p>
+            <p id="search-status" role="status">Enter a topic or keyword to find articles.</p>
+            <ul class="article-list" id="results"></ul>
+          </section>
+          <section class="panel" id="search-detail" aria-label="Selected article"></section>
+        </div>
+      </section>
+      <section id="saved" aria-labelledby="saved-title" hidden>
+        <div class="view-header">
+          <h1 id="saved-title">Saved analyses</h1>
+          <p class="muted">Shared and reusable · Most recently analysed first. The 30-day search limit does not remove saved analyses.</p>
+        </div>
+        <div class="columns">
+          <section aria-label="Saved articles">
+            <p id="saved-status" role="status"></p>
+            <button id="retry-saved" type="button" hidden>Retry loading saved analyses</button>
+            <a id="back-to-search" href="#search" hidden>Go to Search News</a>
+            <ul class="article-list" id="saved-list"></ul>
+          </section>
+          <section class="panel" id="saved-detail" aria-label="Saved article details"></section>
+        </div>
+      </section>
     </main>
   </body>
 </html>
