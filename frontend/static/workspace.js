@@ -180,17 +180,10 @@ searchForm.addEventListener("submit", async (event) => {
 });
 
 async function loadCollection() {
-  const personal = location.hash === "#saved";
   const request = ++savedRequest;
   const status = byId("saved-status");
   const retry = byId("retry-saved");
   const back = byId("empty-collection-link");
-  byId("saved-title").textContent = personal ? "Saved analyses" : "Shared history";
-  byId("collection-description").textContent = personal
-    ? "Saved on this browser. Bookmarks don’t sync across devices."
-    : "Completed analyses are shared and reusable, even after articles age out of search.";
-  back.href = personal ? "#history" : "#search";
-  back.textContent = personal ? "Browse Shared History" : "Go to Search News";
   savedList.replaceChildren();
   articleDetail(savedPanel, null, {}, { empty: "Select an article to read its analysis." });
   status.className = "";
@@ -198,28 +191,21 @@ async function loadCollection() {
   retry.hidden = true;
   back.hidden = true;
   try {
-    let analyses;
-    let unavailable = [];
-    if (personal) {
-      const ids = bookmarkIds();
-      const responses = await Promise.allSettled(ids.map((id) => api.detail(id)));
-      if (request !== savedRequest) return;
-      analyses = [];
-      for (const [index, response] of responses.entries()) {
-        if (response.status === "fulfilled" && response.value.status === "completed") {
-          analyses.push(response.value);
-        } else if (response.status === "rejected" && response.reason.status !== 404) {
-          throw response.reason;
-        } else {
-          unavailable.push(ids[index]);
-        }
-      }
-    } else {
-      ({ analyses } = await api.history());
-    }
+    const ids = bookmarkIds();
+    const responses = await Promise.allSettled(ids.map((id) => api.detail(id)));
     if (request !== savedRequest) return;
-    status.textContent = analyses.length || unavailable.length ? "" :
-      personal ? "No saved analyses yet." : "No shared analyses yet.";
+    const analyses = [];
+    const unavailable = [];
+    for (const [index, response] of responses.entries()) {
+      if (response.status === "fulfilled" && response.value.status === "completed") {
+        analyses.push(response.value);
+      } else if (response.status === "rejected" && response.reason.status !== 404) {
+        throw response.reason;
+      } else {
+        unavailable.push(ids[index]);
+      }
+    }
+    status.textContent = analyses.length || unavailable.length ? "" : "No saved analyses yet.";
     back.hidden = Boolean(analyses.length);
     for (const record of analyses) {
       const { article } = record;
@@ -250,7 +236,7 @@ async function loadCollection() {
 }
 
 function navigate() {
-  const collection = ["#saved", "#history"].includes(location.hash);
+  const collection = location.hash === "#saved";
   byId("search").hidden = collection;
   byId("saved").hidden = !collection;
   for (const link of document.querySelectorAll("nav a")) {

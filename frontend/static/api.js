@@ -19,7 +19,6 @@ async function request(path, options) {
 
 export const api = {
   search: (query) => request(`/api/news?${new URLSearchParams({ q: query })}`),
-  history: () => request("/api/analyses"),
   detail: (id) => request(`/api/analyses/${encodeURIComponent(id)}`),
   analyse: (articleId) => request("/api/analyses", {
     method: "POST",
