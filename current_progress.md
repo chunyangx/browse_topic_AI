@@ -1,6 +1,6 @@
 # Milestone 1 — Deployment skeleton
 
-**Status:** Local checks passed. Manual Railway deployment and acceptance are pending.
+**Status:** Local and live functional checks passed. Confirmation of the active Railway deployment's Git commit SHA is pending.
 
 ## Implementation and local checks
 
@@ -15,11 +15,11 @@ Local verification used Python 3.9.6 and a temporary native PostgreSQL server su
 
 ## Manual Railway verification — project owner
 
-- [ ] Provision PostgreSQL in the same Railway environment and reference its `DATABASE_URL` from the app service. Keep the connection string out of Git and browser output.
+- [x] Provision PostgreSQL in the same Railway environment and reference its `DATABASE_URL` from the app service. The owner confirmed the reference is configured and the private connection works.
 - [ ] Deploy the intended Milestone 1 commit from the linked GitHub branch. Check that the deployment shows the expected commit SHA and reaches a healthy state.
-- [ ] Monitor build and runtime logs: dependencies install, FastAPI starts on the assigned port, and there are no startup errors, restart loops, or exposed credentials.
-- [ ] Open the public HTTPS domain in a fresh browser session. Confirm the page is styled, the live database status is displayed, and DevTools shows successful HTML, CSS and JS requests with no console errors.
-- [ ] Open `/api/health` on the same domain. Confirm HTTP 200 and an explicit PostgreSQL success status, with no connection details in the response.
+- [x] Review build and runtime logs. The supplied logs show dependencies installed, Uvicorn listening on port 8080, and no startup errors, restarts, or exposed credentials in the excerpts.
+- [x] Open the [public app](https://browsetopicai-production.up.railway.app/) in a fresh browser session. The owner confirmed the page and reachable status in incognito. The logs show HTML and assets served successfully (200 or cached 304).
+- [x] Check [the live health endpoint](https://browsetopicai-production.up.railway.app/api/health). Independently confirmed HTTP 200 and `{"status":"ok","postgresql":"reachable"}`, with no connection details.
 - [ ] Share the deployed URL, commit SHA and pass/fail results (redact any secrets from logs). Resolve and recheck failures before marking the milestone complete.
 
 No GNews or OpenAI calls in this milestone. Search and analysis implementation starts only after the deployed skeleton is accepted.
