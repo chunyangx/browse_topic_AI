@@ -63,6 +63,36 @@ def test_url_identity_normalizes_without_merging_distinct_resources():
     assert article_identity("https://example.com/News/rail") != article().id
 
 
+def test_analysis_request_retries_durable_snapshot_and_reuses_after_restart(database, monkeypatch):
+    engine = open_database(database)
+    metadata.create_all(engine)
+    repository = AnalysisRepository(engine)
+    original = article()
+    token = repository.claim(original, timedelta(seconds=60))
+    assert repository.finish(original.id, token)
+    engine.dispose()
+    monkeypatch.setenv("DATABASE_URL", database.render_as_string(hide_password=False))
+    body = {"article_id": original.id}
+    received = []
+
+    async def infer(snapshot):
+        received.append(snapshot)
+        return output()
+
+    with TestClient(create_app(infer=infer)) as client:
+        assert client.app.state.snapshots.get(original.id) is None
+        response = client.post("/api/analyses", json=body)
+        assert response.status_code == 201
+        completed = response.json()
+        assert completed["article"]["excerpt"] == original.excerpt
+    assert received == [original]
+
+    with TestClient(create_app()) as restarted:
+        response = restarted.post("/api/analyses", json=body)
+        assert response.status_code == 200
+        assert response.json() == completed
+
+
 def test_search_reads_existing_postgresql_status_without_creating_rows(database, monkeypatch):
     engine = open_database(database)
     repository = AnalysisRepository(engine)

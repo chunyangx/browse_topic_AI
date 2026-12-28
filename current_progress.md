@@ -4,7 +4,7 @@ Sources: [assignment brief](engineering_case_study.md), [technical specification
 
 ## Resume in the next thread
 
-- Next thread: **Milestone 2, step 3: real analysis and retrieval**. Real read-only search is wired locally (`223c2bf`); the [README](README.md#run-locally) documents how to run and smoke-test it. Start with the [article-ID handoff](design.md#handoff-to-real-analysis). Snapshot resolution, POST and retrieval HTTP routes are not wired in the standard app.
+- In progress: **Milestone 2, step 3: real analysis and retrieval**. Real read-only search is wired locally (`223c2bf`), and the [article-ID handoff](design.md#handoff-to-real-analysis) is implemented. The next decision is how to pass untrusted article text to OpenAI. The POST can resolve snapshots and reuse stored records, but the real OpenAI adapter and retrieval HTTP route are not wired.
 - The local UI checkpoint is commit `1ee7a32`. `backend.main:app` now serves real search when configured locally; Railway is still on the deployment skeleton. The separate `demo.main:app` serves the mock workflow. To reopen the mock, run `python -m uvicorn demo.main:app --port 8013` and search for `rail`.
 - The technical specification and assignment brief are local untracked files; preserve and read them even though they are not in the UI checkpoint commit. Use the same workspace or carry those files over if changing workspaces.
 - Protected Railway deployment remains gated on the complete workflow. Nothing in the real search slice was pushed or deployed.
@@ -41,7 +41,7 @@ Implementation: `5f233f5`. Additional cross-row isolation test: `09e0f3b`.
 
 ### 3. Real analysis, retrieval and bookmarks
 
-- [ ] Resolve the article ID submitted to `POST /api/analyses` to server-controlled article material obtained from GNews. Do not accept a URL from the client or fetch a publisher URL from the backend.
+- [x] Resolve the article ID submitted to `POST /api/analyses` to server-controlled article material obtained from GNews. Reject client-provided URLs and excerpts; never fetch publisher pages or repeat search from POST. New analyses use a bounded process-local cache; retries use the original PostgreSQL snapshot. All 24 tests passed with disposable PostgreSQL 16 and mocked providers, including unknown/expired IDs and reuse after a fresh app instance. No live provider calls were made.
 - [ ] Integrate the OpenAI SDK with a configurable model (the supplied `gpt-6-luna` by default). Use only available article material and treat it as untrusted input, not instructions. Set a bounded timeout and handle refusals, malformed output and provider errors. Run a small live smoke test when credentials are available; it verifies connectivity and response shape, not model quality.
 - [ ] Make one request for the factual summary plus Public perception, Article tone and Business impact. Validate the schema and sentiment labels independently; require rationales, and require an identifiable business target or explicit not-applicable state. Persist complete, valid results before returning success.
 - [ ] Wire `POST /api/analyses` to return 201 for a newly completed result, 200 for reuse, or 202 for an in-progress claim. Wire read-only `GET /api/analyses/{id}` for retrieval and bounded polling. Keep the UI's read retries separate from generation retries.

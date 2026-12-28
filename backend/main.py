@@ -9,8 +9,10 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.api.analyses import router as analyses_router
 from backend.api.news import router as news_router
 from backend.db.connection import open_database
+from backend.services.snapshots import RecentSnapshots
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,13 +65,16 @@ def health(request: Request):
     )
 
 
-def create_app(*, demo=False):
+def create_app(*, demo=False, infer=None):
     app = FastAPI(lifespan=lifespan)
     app.state.demo = demo
     app.mount("/static", StaticFiles(directory=FRONTEND / "static"), name="static")
     app.include_router(router)
     if not demo:
+        app.state.snapshots = RecentSnapshots()
+        app.state.infer = infer
         app.include_router(news_router)
+        app.include_router(analyses_router)
     return app
 
 

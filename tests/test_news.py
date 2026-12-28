@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from backend.api.news import AnalysisRepository
 from backend.main import create_app
 from backend.providers import gnews
+from backend.services import snapshots
 from backend.services.contracts import article_identity
 
 
@@ -60,6 +61,42 @@ def test_search_attaches_status_without_fetching_publisher(client, monkeypatch):
     assert older["source"] == "Publisher"
     assert older["excerpt"] == "Excerpt"
     assert older["search_state"] == {"id": older_id, "status": "completed"}
+
+    received = []
+
+    async def analyse(service, article):
+        received.append(article)
+        return 201, {"id": article.id, "status": "completed"}
+
+    monkeypatch.setattr(AnalysisRepository, "get_for_request", lambda *_: (None, None))
+    monkeypatch.setattr("backend.api.analyses.AnalysisService.analyse", analyse)
+    client.app.state.infer = pytest.fail  # The service boundary above must receive the snapshot.
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Analysis must not fetch GNews or a publisher")
+
+    monkeypatch.setattr(gnews.httpx, "get", unexpected)
+    path = "/api/analyses"
+    body = {"article_id": newer["id"]}
+    for field in ("url", "excerpt"):
+        assert client.post(path, json={**body, field: "client input"}).status_code == 422
+    assert client.post(path, json={"article_id": older_url}).status_code == 422
+    unknown = article_identity("https://example.com/never-searched")
+    assert client.post(path, json={"article_id": unknown}).status_code == 404
+    assert received == []
+
+    assert client.post(path, json=body).status_code == 201
+    assert len(received) == 1
+    assert received[0].model_dump(mode="json") == {
+        key: value for key, value in newer.items() if key not in {"id", "search_state"}
+    }
+
+    now_in_cache = snapshots.monotonic()
+    monkeypatch.setattr(snapshots, "monotonic", lambda: now_in_cache + 1800)
+    expired = client.post(path, json=body)
+    assert expired.status_code == 404
+    assert "Search again" in expired.json()["detail"]
+    assert len(received) == 1
 
 
 @pytest.mark.parametrize("query", ["  ", "x" * 121])

@@ -32,11 +32,21 @@ class AnalysisRepository:
         self.database = database
 
     def get(self, analysis_id: str):
+        row = self._get_row(analysis_id)
+        return analysis_record(row) if row is not None else None
+
+    def get_for_request(self, analysis_id: str):
+        row = self._get_row(analysis_id)
+        if row is None:
+            return None, None
+        retry_article = Article.model_validate(row.article) if row.visible_status == "failed" else None
+        return analysis_record(row), retry_article
+
+    def _get_row(self, analysis_id: str):
         with self.database.connect() as connection:
-            row = connection.execute(
+            return connection.execute(
                 select(analyses, visible_status()).where(analyses.c.id == analysis_id)
             ).one_or_none()
-        return analysis_record(row) if row is not None else None
 
     def statuses(self, article_ids):
         with self.database.connect() as connection:

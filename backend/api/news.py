@@ -50,6 +50,7 @@ def news(q: str, request: Request, response: Response):
     except SQLAlchemyError:
         raise HTTPException(503, "Could not read saved article status. Try again.") from None
 
+    request.app.state.snapshots.remember(articles)
     response.headers["Cache-Control"] = "no-store"
     return {
         "articles": [

@@ -45,7 +45,7 @@ Open <http://127.0.0.1:8000/> for the frontend and <http://127.0.0.1:8000/api/he
 
 To smoke-test real search, submit `energy` once and select a result. Check newest-first timestamps, the 30-day and 12-hour disclosures, the excerpt, and the original publisher link. The [API docs](http://127.0.0.1:8000/docs) also expose the search route. GNews's free tier allows 100 requests per day; use mocks for routine tests instead of repeating live searches.
 
-**Current boundary:** Real search and article selection work locally. Real analysis creation and retrieval are not wired; use the local demo to exercise those UI flows. The future analysis request will send only the article ID from search, not a URL or excerpt for the server to trust. The original link is for the reader's browser, not for backend fetching. See [design.md](design.md) and [current_progress.md](current_progress.md) for the contract and handoff.
+**Current boundary:** Real search and article selection work locally. The analysis POST accepts only the article ID and resolves it to a server-controlled snapshot. For a first analysis, search again if the snapshot expired or the server restarted. The OpenAI adapter and retrieval route are not wired yet; use the local demo to exercise the complete workflow. See [design.md](design.md) and [current_progress.md](current_progress.md) for the contract and handoff.
 
 ## Tests
 
