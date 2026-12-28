@@ -59,6 +59,8 @@ Implementation: `5f233f5`. Additional cross-row isolation test: `09e0f3b`.
 
 ### 4. Protected Railway deployment and acceptance
 
+**Before submission — remove the personal OpenAI key.** The owner plans to use a personal key only for the protected Railway smoke test. Before submitting or sharing reviewer access, replace the Railway app service's `OPENAI_API_KEY` with the Aries-issued key, deploy the variable change, and confirm the new deployment is active. If Aries quota is still unavailable, disclose that new analyses are blocked by the assignment project's spend limit; do not leave the personal key active for reviewers.
+
 **Local deployment gate:** The real search → analyse → bookmark → reopen workflow works locally; targeted provider smoke tests and PostgreSQL persistence/concurrency checks are recorded; production configuration protects provider-backed endpoints.
 
 - [x] Implement the reviewer gate locally. Railway requires shared HTTP Basic credentials for the frontend, assets, docs and APIs; only `GET /api/health` is exempt. Missing or invalid deployment credentials return 503 rather than opening access. Local HTTP smoke with providers disabled confirmed a 401 Basic challenge, 200 for the authenticated homepage and JavaScript, and a public health response reporting the intentionally unavailable database. The automated suite passed 29 tests; 10 requiring PostgreSQL were skipped.
