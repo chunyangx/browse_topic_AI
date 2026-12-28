@@ -1,5 +1,6 @@
 import asyncio
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -8,8 +9,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text, update
 
 from backend.api import news
+from backend.db import analyses as analysis_db
 from backend.db.analyses import AnalysisRepository
 from backend.db.connection import open_database
+from backend.db.quota import ProviderQuotaExceeded, reserve_provider_call
 from backend.db.schema import analyses, metadata
 from backend.main import create_app
 from backend.services.analysis import AnalysisService
@@ -60,6 +63,66 @@ def database():
 def test_url_identity_normalizes_without_merging_distinct_resources():
     assert article_identity("HTTPS://EXAMPLE.COM:443/news/rail#story") == article().id
     assert article_identity("https://example.com/news/rail?edition=2") != article().id
+
+
+def test_quota_is_atomic_across_connections(database):
+    engine = open_database(database)
+    metadata.create_all(engine)
+
+    def try_reserve(_):
+        try:
+            with engine.begin() as connection:
+                reserve_provider_call(connection, "gnews", 3)
+            return True
+        except ProviderQuotaExceeded:
+            return False
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        assert sum(pool.map(try_reserve, range(8))) == 3
+    engine.dispose()
+
+
+def test_protected_api_limits_provider_calls_but_keeps_reuse_available(database, monkeypatch):
+    engine = open_database(database)
+    metadata.create_all(engine)
+    engine.dispose()
+    monkeypatch.setenv("DATABASE_URL", database.render_as_string(hide_password=False))
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT_ID", "test")
+    monkeypatch.setenv("REVIEWER_USERNAME", "reviewer")
+    monkeypatch.setenv("REVIEWER_PASSWORD", "test-password")
+    monkeypatch.setenv("GNEWS_API_KEY", "unused-test-key")
+    monkeypatch.setattr(news, "GNEWS_DAILY_LIMIT", 1)
+    monkeypatch.setattr(analysis_db, "OPENAI_DAILY_LIMIT", 1)
+    first = article()
+    second = article("https://example.com/news/other")
+    searches = []
+    inferences = []
+
+    def search(query, _key):
+        searches.append(query)
+        return [first, second]
+
+    async def infer(snapshot):
+        inferences.append(snapshot.id)
+        return output()
+
+    monkeypatch.setattr(news, "search_news", search)
+    auth = ("reviewer", "test-password")
+    with TestClient(create_app(infer=infer)) as client:
+        client.auth = auth
+        assert client.get("/api/news?q=").status_code == 422
+        assert client.get("/api/news?q=rail").status_code == 200
+        assert client.post("/api/analyses", json={"article_id": first.id}).status_code == 201
+        assert client.post("/api/analyses", json={"article_id": second.id}).status_code == 429
+        assert client.get(f"/api/analyses/{second.id}").status_code == 404
+
+    with TestClient(create_app(infer=infer)) as restarted:
+        restarted.auth = auth
+        assert restarted.get("/api/news?q=rail").status_code == 429
+        assert restarted.get(f"/api/analyses/{first.id}").status_code == 200
+        assert restarted.post("/api/analyses", json={"article_id": first.id}).status_code == 200
+    assert searches == ["rail"]
+    assert inferences == [first.id]
     assert article_identity("https://example.com/News/rail") != article().id
 
 

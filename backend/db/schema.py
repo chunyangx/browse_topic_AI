@@ -2,7 +2,7 @@ from os import getenv
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import CheckConstraint, Column, DateTime, MetaData, String, Table, func
+from sqlalchemy import CheckConstraint, Column, Date, DateTime, Integer, MetaData, String, Table, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -10,6 +10,13 @@ from backend.db.connection import open_database
 
 
 metadata = MetaData()
+provider_usage = Table(
+    "provider_usage",
+    metadata,
+    Column("provider", String(16), primary_key=True),
+    Column("day", Date, primary_key=True),
+    Column("requests", Integer, nullable=False),
+)
 analyses = Table(
     "analyses",
     metadata,

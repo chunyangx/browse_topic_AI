@@ -10,6 +10,7 @@ The [technical specification](TECHNICAL_SPEC.md) defines the product and final a
 | Read personal bookmarks | Open Saved Analyses; GET /api/analyses/{id} per bookmark | The list starts empty and shows only explicitly bookmarked results. Reload and reopen a bookmark; verify the default public estimate, alternative perspectives, excerpt disclosure and distinct publication/analysis dates. No POST from Saved Analyses. |
 | Usability and failures | Open either view on a narrow screen; exercise demo scenarios | Results and detail stack without horizontal scrolling. Loading, empty and error states remain actionable. A failed analysis offers Retry analysis; a read failure only retries the read. |
 | Reviewer gate | Open Railway's HTTPS URL and enter the shared credentials in the browser prompt | UI, assets, API docs and APIs return 401 without valid credentials, or 503 if deployment credentials are not configured. Only GET /api/health is exempt. The browser loads the UI after login. |
+| Provider quotas | Search or analyse with reviewer access enabled | Exhausting either shared UTC-day attempt budget returns 429 without calling the provider. Completed analysis reads and reuse remain available. |
 | Real deployment, persistence, concurrency and reviewer access | Repeat both workflows against real services locally and on Railway | Not established by the demo. Verify live providers, PostgreSQL invariants and restart persistence, fresh-browser authentication, quota protection and README reproducibility before calling Milestone 2 complete. |
 
 ## HTTP contract exercised
@@ -19,6 +20,7 @@ The [technical specification](TECHNICAL_SPEC.md) defines the product and final a
 - **GET /api/analyses/{id}** returns 200 with `id` and `status` (processing, failed, or completed), 404 for an unknown ID, or 422 for a malformed UUID in the real app. A failed record includes a readable `message`; a completed record adds `article`, `analysed_at`, `summary` and `perspectives`. This lookup never starts inference.
 - `perspectives` contains `public_perception`, `article_tone` and `business_impact`, each with a `label` and `rationale`. For business impact, an applicable result carries a `target`; an inapplicable result uses null for both label and target. Dates are timezone-aware ISO 8601 strings.
 - HTTP errors provide a human-readable `detail` where possible. The UI handles read and generation failures separately and bounds processing polls instead of automatically repeating a POST.
+- PostgreSQL atomically reserves each GNews attempt before search and each OpenAI attempt in the transaction that grants an analysis claim. If the analysis budget is full, the claim rolls back. Reservations commit before external calls and are not refunded on failure or interruption.
 
 ### Handoff to real analysis
 

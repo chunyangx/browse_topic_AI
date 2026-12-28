@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from backend.db.analyses import AnalysisRepository
+from backend.db.quota import ProviderQuotaExceeded
 from backend.services.analysis import AnalysisService
 
 
@@ -28,7 +29,7 @@ async def request_analysis(body: AnalysisRequest, request: Request, response: Re
         raise HTTPException(503, "Analysis storage is not available.")
 
     article_id = str(body.article_id)
-    repository = AnalysisRepository(state.database)
+    repository = AnalysisRepository(state.database, protect_quota=state.reviewer_access_required)
     response.headers["Cache-Control"] = "no-store"
     try:
         record, retry_article = await run_in_threadpool(repository.get_for_request, article_id)
@@ -43,6 +44,8 @@ async def request_analysis(body: AnalysisRequest, request: Request, response: Re
             raise HTTPException(503, "AI analysis is not configured.")
 
         status, record = await AnalysisService(repository, state.infer).analyse(article)
+    except ProviderQuotaExceeded:
+        raise HTTPException(429, "The demo's daily analysis limit has been reached. Try again after midnight UTC.") from None
     except SQLAlchemyError:
         raise HTTPException(503, "Could not access analysis storage. Try again.") from None
     if status == 503:

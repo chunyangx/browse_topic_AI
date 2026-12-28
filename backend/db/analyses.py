@@ -4,6 +4,7 @@ from uuid import uuid4
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
+from backend.db.quota import OPENAI_DAILY_LIMIT, reserve_provider_call
 from backend.db.schema import analyses
 from backend.services.contracts import AnalysisOutput, Article
 
@@ -28,8 +29,9 @@ def analysis_record(row):
 
 
 class AnalysisRepository:
-    def __init__(self, database):
+    def __init__(self, database, *, protect_quota=False):
         self.database = database
+        self.protect_quota = protect_quota
 
     def get(self, analysis_id: str):
         row = self._get_row(analysis_id)
@@ -75,7 +77,11 @@ class AnalysisRepository:
             ),
         ).returning(analyses.c.claim_token)
         with self.database.begin() as connection:
-            return connection.execute(statement).scalar_one_or_none()
+            owner = connection.execute(statement).scalar_one_or_none()
+            if owner is not None and self.protect_quota:
+                # A full budget rolls back the claim; no provider call or stale lease.
+                reserve_provider_call(connection, "openai", OPENAI_DAILY_LIMIT)
+            return owner
 
     def finish(self, analysis_id: str, token: str, result=None):
         """Write only while the caller still owns the current, unexpired attempt."""

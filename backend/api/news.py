@@ -6,6 +6,7 @@ from pydantic import BaseModel, computed_field
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.db.analyses import AnalysisRepository
+from backend.db.quota import GNEWS_DAILY_LIMIT, ProviderQuotaExceeded, reserve_provider_call
 from backend.providers.gnews import NewsProviderError, search_news
 from backend.services.contracts import Article
 
@@ -43,10 +44,15 @@ def news(q: str, request: Request, response: Response):
         raise HTTPException(503, "News search is not configured.")
 
     try:
+        if request.app.state.reviewer_access_required:
+            with database.begin() as connection:
+                reserve_provider_call(connection, "gnews", GNEWS_DAILY_LIMIT)
         articles = search_news(query, api_key)
         statuses = AnalysisRepository(database).statuses([article.id for article in articles]) if articles else {}
     except NewsProviderError as error:
         raise HTTPException(error.status_code, str(error)) from None
+    except ProviderQuotaExceeded:
+        raise HTTPException(429, "The demo's daily search limit has been reached. Try again after midnight UTC.") from None
     except SQLAlchemyError:
         raise HTTPException(503, "Could not read saved article status. Try again.") from None
 
