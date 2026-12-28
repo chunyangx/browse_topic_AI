@@ -12,6 +12,7 @@ const states = new Map();
 let searchSelection;
 let savedRequest = 0;
 const bookmarkKey = "browse-topic-ai.bookmarks";
+const sessionAnalysisKey = (id) => `browse-topic-ai.session-analysis.${id}`;
 
 function bookmarkIds() {
   const data = JSON.parse(localStorage.getItem(bookmarkKey) ?? "[]");
@@ -79,7 +80,6 @@ function renderSearchDetail(focusHeading = false) {
     analyse: () => updateAnalysis(article, true),
     reload: () => updateAnalysis(article, false),
     bookmark: bookmarkControl,
-    search: true,
   });
   if (focusHeading) searchPanel.querySelector("h2")?.focus();
 }
@@ -93,7 +93,7 @@ function refreshAnalysis(article) {
 
 async function updateAnalysis(article, generate) {
   const state = getState(article);
-  if (state.pending) return;
+  if (state.pending || state.record) return;
   let reading = !generate;
   state.error = null;
   state.readError = false;
@@ -117,9 +117,16 @@ async function updateAnalysis(article, generate) {
       throw new Error("Analysis is still processing. Check again shortly.");
     }
     state.record = record;
+    if (generate) {
+      try {
+        sessionStorage.setItem(sessionAnalysisKey(article.id), record.id);
+      } catch {
+        // The result is still available in memory if browser storage is disabled.
+      }
+    }
   } catch (error) {
     state.error = error.message;
-    state.readError = reading;
+    state.readError = reading && error.status !== 404;
   } finally {
     state.pending = null;
     refreshAnalysis(article);
@@ -130,6 +137,18 @@ function selectSearchArticle(article) {
   searchSelection = { article, perspective: defaultPerspective };
   markSelected(results, article.id);
   renderSearchDetail(true);
+  const state = getState(article);
+  if (state.record || state.pending) return;
+  let id;
+  try {
+    id = sessionStorage.getItem(sessionAnalysisKey(article.id));
+  } catch {
+    return;
+  }
+  if (id === article.id) {
+    state.reference = { id, status: "completed" };
+    updateAnalysis(article, false);
+  }
 }
 
 searchForm.addEventListener("submit", async (event) => {

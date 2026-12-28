@@ -110,7 +110,7 @@ export function articleDetail(panel, selection, state, actions = {}) {
   );
 
   const record = state.record;
-  if (record && !actions.search) {
+  if (record) {
     const assessment = element("div", "", "assessment");
     assessment.setAttribute("aria-live", "polite");
     assessmentView(assessment, record, selection.perspective);
@@ -130,7 +130,7 @@ export function articleDetail(panel, selection, state, actions = {}) {
     element("h3", "Article analysis"),
     element("p", "AI analysis is based on the available article excerpt, not the full article.", "muted"),
     perspectiveSelector(selection, null, null, panel.id),
-    element("p", "Save the result to view all three perspectives in Saved Analyses, starting with your selection.", "muted"),
+    element("p", "One analysis includes all three perspectives. Choose which one to see first.", "muted"),
   );
   if (state.pending || state.error) {
     const status = element("p", state.pending || state.error, state.error ? "error" : undefined);
@@ -144,9 +144,4 @@ export function articleDetail(panel, selection, state, actions = {}) {
   action.disabled = Boolean(state.pending);
   action.addEventListener("click", state.readError ? actions.reload : actions.analyse);
   analysis.append(action);
-  if (record && !state.pending && !state.error) {
-    const ready = element("p", "Analysis ready.", "meta");
-    ready.setAttribute("role", "status");
-    analysis.append(ready, actions.bookmark(record.id));
-  }
 }
