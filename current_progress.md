@@ -32,7 +32,7 @@ Implementation: `5f233f5`. Additional cross-row isolation test: `09e0f3b`.
 
 ### 2. Real recent-news search
 
-- [ ] Verify GNews access and its plan limits with a small live smoke test. Keep the key server-side; use bounded timeouts and safe retries. Never silently fall back to fixtures.
+- [x] Verify GNews access with a small live smoke test. On 2026-12-28, one direct `GET /api/v4/search` for `energy` with `lang=en`, `max=3`, explicit rolling 30-day bounds and `sortby=publishedAt` returned HTTP 200. All three articles had the expected fields, were newest-first, and were within the window and at least 12 hours old. No retries. The [published free-tier limits](https://gnews.io/pricing) were checked separately; the test did not attempt to exhaust the quota. This verifies provider access, not the app integration.
 - [ ] Implement read-only `GET /api/news?q=…`: validate trimmed input, query explicit rolling 30-day publication bounds, request newest-first sorting, return source, publication time, excerpt and original link, and attach the stored analysis status without initiating inference.
 - [ ] Preserve the frontend contract: the returned article handle must resolve to server-controlled article material without accepting a client-supplied URL to fetch. Treat provider fields as untrusted data and render text and links safely.
 - [ ] Verify real results in the browser, chronological ordering, visible 30-day and 12-hour-delay disclosures, retained search context, and useful handling of empty results, invalid queries, timeouts and quota/provider errors.
