@@ -26,7 +26,7 @@ Sources: [assignment brief](engineering_case_study.md), [technical specification
 - [x] Define identity, article snapshot and validated analysis data. See [the persistence design](design.md#postgresql-persistence-and-ownership).
 - [x] Add initial schema setup and PostgreSQL-backed ownership, status lookup, individual retrieval and reuse. Inference runs outside database transactions. The schema command ran twice successfully on disposable local PostgreSQL; the Railway pre-deploy hook has not run.
 - [x] Use a 30-second inference timeout, a 60-second lease and token-guarded finalization. Failed attempts can be retried; expired owners cannot overwrite retries. No exactly-once provider guarantee.
-- [x] Verify this slice with fake inference and real PostgreSQL: 12 pytest checks passed, including same-article reuse during concurrent requests, unrelated-article progress, invalid output and provider failure/timeout followed by retry, stale-owner rejection, and completed-record retrieval through a fresh service and database engine. An HTTP app restart with real routes remains for step 3.
+- [x] Verify this slice with fake inference and real PostgreSQL: 13 pytest checks passed, including same-article reuse during concurrent requests, unrelated-article progress, reads and writes on a second row while the first has an uncommitted write, invalid output and provider failure/timeout followed by retry, stale-owner rejection, and completed-record retrieval through a fresh service and database engine. An HTTP app restart with real routes remains for step 3.
 
 ### 2. Real recent-news search
 

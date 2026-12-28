@@ -4,11 +4,11 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import text, update
 
 from backend.db.analyses import AnalysisRepository
 from backend.db.connection import open_database
-from backend.db.schema import metadata
+from backend.db.schema import analyses, metadata
 from backend.services.analysis import AnalysisService
 from backend.services.contracts import Article, article_identity
 
@@ -115,6 +115,47 @@ def test_same_article_has_one_owner_other_articles_proceed_and_restart_reuses(da
         asyncio.run(exercise())
     finally:
         engine.dispose()
+        second_engine.dispose()
+
+
+def test_uncommitted_write_does_not_block_reads_or_writes_to_another_row(database):
+    first_engine = open_database(database)
+    second_engine = open_database(database.update_query_dict({
+        "options": database.query["options"] + " -clock_timeout=2s -cstatement_timeout=3s",
+    }))
+    first = article()
+    other = article("https://example.com/news/bus")
+    first_repo = AnalysisRepository(first_engine)
+    second_repo = AnalysisRepository(second_engine)
+    lease = timedelta(seconds=60)
+
+    try:
+        metadata.create_all(first_engine)
+        first_token = first_repo.claim(first, lease)
+        other_token = second_repo.claim(other, lease)
+        assert second_repo.finish(other.id, other_token)
+
+        with first_engine.begin() as connection:
+            # Hold PostgreSQL's write lock on the first row until all other-row checks finish.
+            locked_id = connection.execute(
+                update(analyses)
+                .where(analyses.c.id == first.id)
+                .values(updated_at=datetime.now(timezone.utc))
+                .returning(analyses.c.id)
+            ).scalar_one()
+            assert locked_id == first.id
+
+            assert second_repo.get(other.id)["status"] == "failed"
+            assert second_repo.statuses([other.id])[other.id]["status"] == "failed"
+            retry_token = second_repo.claim(other, lease)
+            assert retry_token and retry_token != other_token
+            assert second_repo.finish(other.id, retry_token, output())
+            assert second_repo.get(other.id)["status"] == "completed"
+
+        assert first_repo.get(first.id)["status"] == "processing"
+        assert first_repo.finish(first.id, first_token, output())
+    finally:
+        first_engine.dispose()
         second_engine.dispose()
 
 
