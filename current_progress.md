@@ -1,25 +1,56 @@
-# Milestone 1 — Deployment skeleton
+# Project progress and deployment checklist
 
-**Status:** Milestone 1 complete. Local and live checks passed, and the intended Git revision is deployed.
+Sources: [assignment brief](engineering_case_study.md), [technical specification](TECHNICAL_SPEC.md), and [UI/API acceptance map](design.md).
 
-## Implementation and local checks
+## Resume in the next thread
 
-| TODO | Contract | Acceptance check |
-|---|---|---|
-| [x] Serve a minimal browser page | `GET /` serves HTML and links to local CSS and JavaScript | Local browser displayed the styled page and live PostgreSQL status without failed requests or page errors |
-| [x] Verify database readiness | `GET /api/health` returns 200 when a real PostgreSQL query succeeds, or 503 when unavailable | Verified with disposable PostgreSQL, a missing URL and an unreachable address; no connection details in responses |
-| [x] Prepare secure local and Railway config | App uses `DATABASE_URL` server-side and binds to Railway’s `PORT` | Setup, placeholders and secret exclusions documented; Railway and the optional Docker setup were not run locally |
-| [x] Run and record automated tests | Tests cover the page, static assets, and both health outcomes | `TEST_DATABASE_URL=… python -m pytest -q`: 4 passed with real PostgreSQL |
+- Start with **Milestone 2, step 1: PostgreSQL persistence and concurrency**. Read the assignment brief and technical specification before changing the backend; the agreed UI workflow and API boundary are in the acceptance map.
+- The local UI checkpoint is commit `1ee7a32` (not pushed in this thread). The Railway skeleton and the local demo are separate entry points: `backend.main:app` serves the skeleton; `demo.main:app` adds the mock API. To reopen the mock, run `python -m uvicorn demo.main:app --port 8013` in the workspace environment if it is not already running, and search for `rail`.
+- The technical specification and assignment brief are local untracked files; preserve and read them even though they are not in the UI checkpoint commit. Use the same workspace or carry those files over if changing workspaces.
+- Do not repeat the UI mock build or assume real services are wired up. The next acceptance evidence needs real PostgreSQL with fake providers first, then targeted live provider checks and a protected Railway deployment. No reviewer app deployment or push is pending from this thread.
 
-Local verification used Python 3.9.6 and a temporary native PostgreSQL server supplied by `pgserver`. Neither that tool nor local database files are part of the app.
+## Milestone 1 — deployment skeleton (complete)
 
-## Manual Railway verification — project owner
+- **Local:** FastAPI served HTML, CSS and JavaScript. The health endpoint returned 200 with real PostgreSQL and 503 when the database was missing or unreachable, without exposing connection details. Four tests passed with a disposable native PostgreSQL server.
+- **Railway:** The owner confirmed the app's private PostgreSQL reference, the running revision `22fdfc3d730681e10871e3203fbafd2ea36937ae`, and the skeleton in a fresh browser. The [live health endpoint](https://browsetopicai-production.up.railway.app/api/health) independently returned HTTP 200 and confirmed PostgreSQL connectivity. The supplied logs showed Uvicorn listening on the platform port and serving the page and assets.
+- No GNews or OpenAI calls were made. These checks established the deployment skeleton, not the live product.
 
-- [x] Provision PostgreSQL in the same Railway environment and reference its `DATABASE_URL` from the app service. The owner confirmed the reference is configured and the private connection works.
-- [x] Deploy the intended Milestone 1 commit from the linked GitHub branch. The owner confirmed `RAILWAY_GIT_COMMIT_SHA` from the running app replica: `22fdfc3d730681e10871e3203fbafd2ea36937ae`.
-- [x] Review build and runtime logs. The supplied logs show dependencies installed, Uvicorn listening on port 8080, and no startup errors, restarts, or exposed credentials in the excerpts.
-- [x] Open the [public app](https://browsetopicai-production.up.railway.app/) in a fresh browser session. The owner confirmed the page and reachable status in incognito. The logs show HTML and assets served successfully (200 or cached 304).
-- [x] Check [the live health endpoint](https://browsetopicai-production.up.railway.app/api/health). Independently confirmed HTTP 200 and `{"status":"ok","postgresql":"reachable"}`, with no connection details.
-- [x] Owner shared the deployed URL, commit SHA, and verification results. After configuring the private PostgreSQL reference, the live health check passed.
+## Milestone 2 — complete product (in progress)
 
-No GNews or OpenAI calls in this milestone. Search and analysis implementation starts only after the deployed skeleton is accepted.
+**Done:** The local UI demo exercises search, explicit analysis, perspective switching, recovery after a simulated failure, and browser-local bookmarks. The UI now has only **Search News** and **Saved Analyses**. Shared results remain reusable through search; the personal list contains only explicitly bookmarked analyses. Browser checks used fictional data and do not establish real provider access, PostgreSQL persistence, or hosted reviewer access.
+
+**Deployment decision:** Start with PostgreSQL because durable article identity and analysis ownership are the foundation for search status, reuse and retry. Build and verify each slice locally. Deploy the first working provider-backed version to protected Railway once the local deployment gate below passes; do not deploy the mock as the reviewer app.
+
+### 1. PostgreSQL persistence and concurrency
+
+- [ ] Define a stable article identity (provider ID or normalised canonical URL), the article metadata and excerpt to retain, and the analysis record: summary, all three assessments and rationales, business target or not-applicable state, timestamps, and processing status.
+- [ ] Add reproducible schema setup for local and Railway PostgreSQL. Put uniqueness and atomic ownership in the database. Support read-only status lookup, individual retrieval and completed-result reuse. Keep provider calls outside database transactions.
+- [ ] Specify failure and stale-claim recovery: bounded processing time, retry ownership and protection against a stale owner overwriting a newer attempt. Do not promise exactly-once provider calls after crashes or ambiguous failures.
+- [ ] Test against real PostgreSQL with fake providers: same-article requests share one result and one normal inference call; different articles are independent; failed or invalid output never appears as completed; retry recovers; completed data survives app restart.
+
+### 2. Real recent-news search
+
+- [ ] Verify GNews access and its plan limits with a small live smoke test. Keep the key server-side; use bounded timeouts and safe retries. Never silently fall back to fixtures.
+- [ ] Implement read-only `GET /api/news?q=…`: validate trimmed input, query explicit rolling 30-day publication bounds, request newest-first sorting, return source, publication time, excerpt and original link, and attach the stored analysis status without initiating inference.
+- [ ] Preserve the frontend contract: the returned article handle must resolve to server-controlled article material without accepting a client-supplied URL to fetch. Treat provider fields as untrusted data and render text and links safely.
+- [ ] Verify real results in the browser, chronological ordering, visible 30-day and 12-hour-delay disclosures, retained search context, and useful handling of empty results, invalid queries, timeouts and quota/provider errors.
+
+### 3. Real analysis, retrieval and bookmarks
+
+- [ ] Integrate the OpenAI SDK with a configurable model (the supplied `gpt-6-luna` by default). Use only available article material and treat it as untrusted input, not instructions. Set a bounded timeout and handle refusals, malformed output and provider errors. Run a small live smoke test when credentials are available; it verifies connectivity and response shape, not model quality.
+- [ ] Make one request for the factual summary plus Public perception, Article tone and Business impact. Validate the schema and sentiment labels independently; require rationales, and require an identifiable business target or explicit not-applicable state. Persist complete, valid results before returning success.
+- [ ] Wire `POST /api/analyses` to return 201 for a newly completed result, 200 for reuse, or 202 for an in-progress claim. Wire read-only `GET /api/analyses/{id}` for retrieval and bounded polling. Keep the UI's read retries separate from generation retries.
+- [ ] Run local browser acceptance from visible entry points: no generation on search, selection or perspective switching; the chosen perspective appears first after explicit analysis; completed results display the excerpt disclosure, AI estimate, summary and rationale. Exercise processing, empty, and recoverable failure states on desktop and mobile.
+- [ ] Verify that a second browser profile can reuse a shared analysis via search without seeing the first profile's bookmarks. **Save Analysis** is explicit; bookmarks survive reload, can retrieve stored analyses outside the search window, and can be removed without deleting shared data. No shared-history navigation or browser-to-browser bookmark sync.
+
+### 4. Protected Railway deployment and acceptance
+
+**Local deployment gate:** The real search → analyse → bookmark → reopen workflow works locally; targeted provider smoke tests and PostgreSQL persistence/concurrency checks are recorded; production configuration protects provider-backed endpoints.
+
+- [ ] Configure reviewer access using shared HTTP Basic credentials over HTTPS (or the agreed equivalent). Protect the frontend and search/analysis endpoints; keep only a minimal, non-sensitive health endpoint public as needed. Add proportionate quota protection and verify missing credentials do not leave provider-backed routes open.
+- [ ] Configure Railway's private PostgreSQL reference, schema setup, provider credentials, model and reviewer credentials using server-side variables. Keep secrets out of the repository, logs, frontend, and URLs. Deploy the intended revision once push is authorised; confirm the active SHA, startup, and health check.
+- [ ] In a fresh browser, verify unauthenticated access is rejected and authenticated search, analysis, reuse and bookmark retrieval work with real services. Check persistence after reload and app restart, safe failure feedback, the UI disclosures, and the deployment's availability and quota limits.
+- [ ] Do a separate acceptance pass against the original brief and technical spec. Record tests run, actual results, and anything unverified. Reproduce setup from the README and ensure it covers environment variables, PostgreSQL/schema setup, tests, deployment, API contracts and trade-offs.
+- [ ] Verify the intended GitHub revision and live app URL. If the repository is private, verify access for `nicholas-greenwood`, `mohammad-chaudry`, and `JakeMartin-ICL`. Provide reviewer credentials separately and keep the app available for review. No submission on the owner's behalf without direction.
+
+**Deferred:** Custom perspectives, extra filters and visual polish, and the optional walkthrough. No individual accounts, scraping, or shared-history view.
