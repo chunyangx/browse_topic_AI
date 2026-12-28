@@ -129,7 +129,8 @@ export function articleDetail(panel, selection, state, actions = {}) {
       element("p", record.summary),
       perspectiveSelector(selection, record, assessment, panel.id),
       assessment,
-      element("p", `Saved to shared history · Analysed ${formatDate(record.analysed_at)}`, "meta"),
+      element("p", `In shared history · Analysed ${formatDate(record.analysed_at)}`, "meta"),
+      actions.bookmark(record.id),
     );
     return;
   }

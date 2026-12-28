@@ -10,14 +10,16 @@ async function request(path, options) {
     throw new Error("The news and analysis service is not enabled on this server.");
   }
   if (!response.ok || !data) {
-    throw new Error(typeof data?.detail === "string" ? data.detail : "The request could not be completed. Try again.");
+    const error = new Error(typeof data?.detail === "string" ? data.detail : "The request could not be completed. Try again.");
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
 
 export const api = {
   search: (query) => request(`/api/news?${new URLSearchParams({ q: query })}`),
-  saved: () => request("/api/analyses"),
+  history: () => request("/api/analyses"),
   detail: (id) => request(`/api/analyses/${encodeURIComponent(id)}`),
   analyse: (articleId) => request("/api/analyses", {
     method: "POST",

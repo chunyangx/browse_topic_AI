@@ -15,6 +15,7 @@
         <nav aria-label="Workspace">
           <a href="#search" aria-current="page">Search News</a>
           <a href="#saved">Saved Analyses</a>
+          <a href="#history">Shared History</a>
         </nav>
       </div>
     </header>
@@ -42,17 +43,17 @@
       </section>
       <section id="saved" aria-labelledby="saved-title" hidden>
         <div class="view-header">
-          <h1 id="saved-title">Saved analyses</h1>
-          <p class="muted">Shared and reusable · Most recently analysed first. The 30-day search limit does not remove saved analyses.</p>
+          <h1 id="saved-title" tabindex="-1">Saved analyses</h1>
+          <p class="muted" id="collection-description">Saved on this browser. Bookmarks don’t sync across devices.</p>
         </div>
         <div class="columns">
-          <section aria-label="Saved articles">
+          <section aria-label="Analysis list">
             <p id="saved-status" role="status"></p>
-            <button id="retry-saved" type="button" hidden>Retry loading saved analyses</button>
-            <a id="back-to-search" href="#search" hidden>Go to Search News</a>
+            <button id="retry-saved" type="button" hidden>Retry loading analyses</button>
+            <a id="empty-collection-link" href="#history" hidden>Browse Shared History</a>
             <ul class="article-list" id="saved-list"></ul>
           </section>
-          <section class="panel" id="saved-detail" aria-label="Saved article details"></section>
+          <section class="panel" id="saved-detail" aria-label="Analysis details"></section>
         </div>
       </section>
     </main>

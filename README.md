@@ -10,9 +10,11 @@ After installing the dependencies below, run:
 python -m uvicorn demo.main:app --port 8012
 ```
 
-Open <http://127.0.0.1:8012/> and search for `rail`. Select an article, pick a perspective, and click **Analyse Article**. **Saved Analyses** starts empty and shows only completed analyses. Reloading the page retains the demo results; restarting the server resets them. All articles, links and assessments are fictional examples. No database or API keys are needed for the demo workflows.
+Open <http://127.0.0.1:8012/> and search for `rail`. Select an article, pick a perspective, and click **Analyse Article**. **Shared History** shows completed analyses. Click **Save Analysis** on a completed result to bookmark it in **Saved Analyses**. Reloading the page retains the demo results; restarting the server resets them. All articles, links and assessments are fictional examples. No database or API keys are needed for the demo workflows.
 
 To check other states, set `DEMO_SCENARIO` before running the same command: `analysis-error` fails the first analysis per article (retry succeeds), `search-error` returns a search error, and `archive` explicitly preloads an older analysis that does not appear in search. See [design.md](design.md) for the HTTP contract and acceptance checks.
+
+**Saved Analyses** is personal to the current browser profile. Bookmarks survive reloads but do not sync across devices; removing one does not delete the shared analysis. After a demo server restart, a bookmark may point to an analysis that is no longer available.
 
 ## Run locally
 
