@@ -47,7 +47,7 @@ To smoke-test real search, submit `energy` once and select a result. Check newes
 
 Set `OPENAI_API_KEY` server-side to enable generation. `OPENAI_MODEL` is optional and defaults to `gpt-6-luna`. Analyse Article submits only the article ID. The adapter sends the stored headline and excerpt as untrusted source material, separately from the analysis instructions, with no tools. One request returns a summary and all three perspectives; only a complete, validated result is saved. Generation has a 30-second deadline and no automatic retries.
 
-**Current boundary:** Search and analysis creation are wired locally, but the read-only analysis retrieval route is pending. For a first analysis, search again if the snapshot expired or the server restarted. Use the local demo to exercise the complete workflow. See [design.md](design.md) and [current_progress.md](current_progress.md) for the contract and handoff.
+**Analysis API:** POST returns 201 for a new result, 200 for reuse, or 202 while another request is processing it. The UI polls the read-only `GET /api/analyses/{id}`, which also reopens bookmarks without generating again. For a first analysis, search again if the snapshot expired or the server restarted. See [design.md](design.md) and [current_progress.md](current_progress.md) for the contract and verification status.
 
 ## Tests
 

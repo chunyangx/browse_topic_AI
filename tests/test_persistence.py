@@ -73,6 +73,7 @@ def test_analysis_request_retries_durable_snapshot_and_reuses_after_restart(data
     engine.dispose()
     monkeypatch.setenv("DATABASE_URL", database.render_as_string(hide_password=False))
     body = {"article_id": original.id}
+    detail_path = f"/api/analyses/{original.id}"
     received = []
 
     async def infer(snapshot):
@@ -81,6 +82,10 @@ def test_analysis_request_retries_durable_snapshot_and_reuses_after_restart(data
 
     with TestClient(create_app(infer=infer)) as client:
         assert client.app.state.snapshots.get(original.id) is None
+        failed = client.get(detail_path)
+        assert failed.status_code == 200
+        assert failed.json()["status"] == "failed"
+        assert received == []
         response = client.post("/api/analyses", json=body)
         assert response.status_code == 201
         completed = response.json()
@@ -88,9 +93,42 @@ def test_analysis_request_retries_durable_snapshot_and_reuses_after_restart(data
     assert received == [original]
 
     with TestClient(create_app()) as restarted:
+        retrieved = restarted.get(detail_path)
+        assert retrieved.status_code == 200
+        assert retrieved.json() == completed
+        assert retrieved.headers["Cache-Control"] == "no-store"
         response = restarted.post("/api/analyses", json=body)
         assert response.status_code == 200
         assert response.json() == completed
+
+
+def test_active_analysis_returns_202_on_post_and_is_read_only_on_get(database, monkeypatch):
+    engine = open_database(database)
+    metadata.create_all(engine)
+    repository = AnalysisRepository(engine)
+    selected = article()
+    token = repository.claim(selected, timedelta(seconds=60))
+    assert token is not None
+    monkeypatch.setenv("DATABASE_URL", database.render_as_string(hide_password=False))
+
+    async def unexpected_inference(_):
+        pytest.fail("Reading or reusing an active claim must not start inference")
+
+    with TestClient(create_app(infer=unexpected_inference)) as client:
+        state = {"id": selected.id, "status": "processing"}
+        submitted = client.post("/api/analyses", json={"article_id": selected.id})
+        assert submitted.status_code == 202
+        assert submitted.json() == state
+        read = client.get(f"/api/analyses/{selected.id}")
+        assert read.status_code == 200
+        assert read.json() == state
+        missing = str(uuid4())
+        assert client.get(f"/api/analyses/{missing}").status_code == 404
+        assert client.get("/api/analyses/not-a-uuid").status_code == 422
+        assert repository.get(missing) is None
+        assert repository.finish(selected.id, token, output())
+        assert client.get(f"/api/analyses/{selected.id}").json()["status"] == "completed"
+    engine.dispose()
 
 
 def test_search_reads_existing_postgresql_status_without_creating_rows(database, monkeypatch):

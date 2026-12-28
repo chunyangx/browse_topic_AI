@@ -18,7 +18,10 @@ class AnalysisRequest(BaseModel):
     article_id: UUID
 
 
-@router.post("/api/analyses", status_code=201, responses={200: {}, 202: {}})
+@router.post("/api/analyses", status_code=201, responses={
+    200: {"description": "Existing completed analysis"},
+    202: {"description": "Analysis in progress"},
+})
 async def request_analysis(body: AnalysisRequest, request: Request, response: Response):
     state = request.app.state
     if state.database is None:
@@ -45,4 +48,22 @@ async def request_analysis(body: AnalysisRequest, request: Request, response: Re
     if status == 503:
         raise HTTPException(status, record["message"])
     response.status_code = status
+    return record
+
+
+@router.get("/api/analyses/{analysis_id}", responses={
+    404: {"description": "Analysis not found"},
+    503: {"description": "Analysis storage unavailable"},
+})
+def read_analysis(analysis_id: UUID, request: Request, response: Response):
+    database = request.app.state.database
+    if database is None:
+        raise HTTPException(503, "Analysis storage is not available.")
+    try:
+        record = AnalysisRepository(database).get(str(analysis_id))
+    except SQLAlchemyError:
+        raise HTTPException(503, "Could not access analysis storage. Try again.") from None
+    if record is None:
+        raise HTTPException(404, "Analysis not found.")
+    response.headers["Cache-Control"] = "no-store"
     return record
