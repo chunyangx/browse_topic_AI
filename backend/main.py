@@ -10,6 +10,7 @@ from openai import AsyncOpenAI
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.access import reviewer_access
 from backend.api.analyses import router as analyses_router
 from backend.api.news import router as news_router
 from backend.db.connection import open_database
@@ -25,6 +26,15 @@ FRONTEND = ROOT / "frontend"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     load_dotenv(ROOT / ".env")
+    username = getenv("REVIEWER_USERNAME", "")
+    password = getenv("REVIEWER_PASSWORD", "")
+    app.state.reviewer_access_required = not app.state.demo and bool(
+        getenv("RAILWAY_ENVIRONMENT_ID") or username or password
+    )
+    app.state.reviewer_credentials = None
+    if username.strip() and password.strip() and ":" not in username:
+        app.state.reviewer_credentials = f"{username}:{password}".encode("utf-8")
+
     app.state.database = None
     try:
         app.state.database = open_database(getenv("DATABASE_URL", ""))
@@ -84,6 +94,7 @@ def health(request: Request):
 def create_app(*, demo=False, infer=None):
     app = FastAPI(lifespan=lifespan)
     app.state.demo = demo
+    app.middleware("http")(reviewer_access)
     app.mount("/static", StaticFiles(directory=FRONTEND / "static"), name="static")
     app.include_router(router)
     if not demo:
