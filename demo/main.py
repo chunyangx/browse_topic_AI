@@ -48,7 +48,7 @@ async def search(response: Response, q: str = Query(min_length=1, max_length=120
         analysis = analyses.get(article["id"])
         articles.append({
             **article,
-            "analysis": {"id": analysis["id"], "status": analysis["status"]} if analysis else None,
+            "search_state": {"id": analysis["id"], "status": analysis["status"]} if analysis else None,
         })
     return {"articles": sorted(articles, key=lambda a: a["published_at"], reverse=True)}
 

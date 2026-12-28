@@ -15,6 +15,7 @@ def test_search_does_not_create_saved_history():
         articles = client.get("/api/news", params={"q": "rail"}).json()["articles"]
         assert [article["id"] for article in articles] == ["rail", "consultation"]
         assert articles[0]["published_at"] > articles[1]["published_at"]
+        assert all(article["search_state"] is None and "analysis" not in article for article in articles)
         assert client.get("/api/analyses").json() == {"analyses": []}
 
 
@@ -44,5 +45,7 @@ def test_analysis_failure_retry_and_reuse(monkeypatch):
             assert repeated.status_code == 200
             assert repeated.json() == (await client.get(location)).json() == record
             assert (await client.get("/api/analyses")).json()["analyses"] == [record]
+            articles = (await client.get("/api/news", params={"q": "rail"})).json()["articles"]
+            assert articles[0]["search_state"] == {"id": record["id"], "status": "completed"}
 
     asyncio.run(verify())

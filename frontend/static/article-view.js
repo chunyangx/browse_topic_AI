@@ -53,7 +53,7 @@ export function articleCard(article, record, onSelect) {
   select.addEventListener("click", onSelect);
   const status = element("p", record
     ? `Analysed ${formatDate(record.analysed_at)} · Estimated public sentiment: ${record.perspectives.public_perception.label}`
-    : statusText(article.analysis?.status), "article-status");
+    : statusText(article.search_state?.status), "article-status");
   card.append(
     select,
     element("p", `${article.source} · Published ${formatDate(article.published_at)}`),

@@ -163,8 +163,8 @@ searchForm.addEventListener("submit", async (event) => {
       : `No recent articles found for “${query}”. Try another topic.`;
     for (const article of articles) {
       const state = getState(article);
-      state.reference = article.analysis;
-      if (article.analysis?.status === "failed" && !state.pending && !state.record) {
+      state.reference = article.search_state;
+      if (article.search_state?.status === "failed" && !state.pending && !state.record) {
         state.error = "The previous analysis failed. Try again.";
         state.readError = false;
       }

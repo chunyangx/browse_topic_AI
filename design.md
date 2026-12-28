@@ -13,7 +13,7 @@ The [technical specification](TECHNICAL_SPEC.md) defines the product and final a
 
 ## HTTP contract exercised
 
-- **GET /api/news?q=…** → `{articles: Article[]}`. Each search article adds `analysis: null | {id, status}`. Queries are trimmed and bounded to 120 characters. Articles carry `id`, `title`, `source`, `published_at`, `excerpt` and `url`.
+- **GET /api/news?q=…** → `{articles: Article[]}`. Each search article adds `search_state: null | {id, status}`. This is response-only metadata: `null` means no stored record; otherwise the reference describes an existing record, not AI-generated content. Queries are trimmed and bounded to 120 characters. Articles carry `id`, `title`, `source`, `published_at`, `excerpt` and `url`.
 - **POST /api/analyses** takes `{article_id}`, the opaque handle returned by search. Returns 201 for a new completed record, 200 for an existing completed record, or 202 for a processing record. Perspective choice is client-side and does not affect the request. A real integration must resolve the handle to server-controlled article material without fetching a client-supplied URL.
 - **GET /api/analyses/{id}** returns a record with `id` and `status` (processing, failed, or completed). A failed record can include a readable `message`; a completed record adds `article`, `analysed_at`, `summary` and `perspectives`.
 - **GET /api/analyses** → `{analyses: CompletedAnalysis[]}` in descending analysis-date order. A history row can display its existing payload immediately on selection.
