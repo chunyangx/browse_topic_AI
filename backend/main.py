@@ -6,9 +6,10 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+
+from backend.db.connection import open_database
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,14 +21,7 @@ async def lifespan(app: FastAPI):
     load_dotenv(ROOT / ".env")
     app.state.database = None
     try:
-        url = make_url(getenv("DATABASE_URL", ""))
-        if url.get_backend_name() in {"postgres", "postgresql"}:
-            app.state.database = create_engine(
-                url.set(drivername="postgresql+psycopg"),
-                connect_args={"connect_timeout": 3},
-                pool_pre_ping=True,
-                pool_timeout=3,
-            )
+        app.state.database = open_database(getenv("DATABASE_URL", ""))
     except (SQLAlchemyError, ValueError):
         # Do not log a malformed URL: it may contain a password.
         pass

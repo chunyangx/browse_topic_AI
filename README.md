@@ -33,10 +33,11 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 export DATABASE_URL='postgresql://browse:local-password@127.0.0.1:5432/browse'
+python -m backend.db.schema
 python -m uvicorn backend.main:app
 ```
 
-Replace the example URL if using another database. Alternatively, add `DATABASE_URL` to your existing local `.env` without overwriting other settings; see [.env.example](.env.example). Environment variables take precedence over that file. No schema setup is required yet.
+Replace the example URL if using another database. Alternatively, add `DATABASE_URL` to your existing local `.env` without overwriting other settings; see [.env.example](.env.example). Environment variables take precedence over that file. Schema setup creates the initial table if missing; it does not migrate existing tables.
 
 Open <http://127.0.0.1:8000/> for the frontend and <http://127.0.0.1:8000/api/health> for the database connectivity check. The health endpoint runs `SELECT 1`, returns 200 when connected and 503 otherwise, and never returns connection details.
 
@@ -46,11 +47,11 @@ Open <http://127.0.0.1:8000/> for the frontend and <http://127.0.0.1:8000/api/he
 TEST_DATABASE_URL="$DATABASE_URL" python -m pytest -q
 ```
 
-Without `TEST_DATABASE_URL`, pytest skips the real PostgreSQL check; the static asset and unavailable-database tests still run.
+Use a disposable PostgreSQL database with permission to create schemas. The persistence tests create and remove their own isolated schemas. Without `TEST_DATABASE_URL`, pytest skips the PostgreSQL-dependent checks. No provider keys are needed.
 
 ## Deploy on Railway
 
 1. Use the linked GitHub app service at the repository root. Add PostgreSQL in the same environment.
 2. In the **app service** variables, set `DATABASE_URL` to `${{Postgres.DATABASE_URL}}` (use the actual database service name). No provider keys are needed.
-3. Deploy the intended commit from the linked branch. [railway.toml](railway.toml) starts Uvicorn on Railway’s port and uses `/api/health` for readiness.
+3. Deploy the intended commit from the linked branch. [railway.toml](railway.toml) runs the initial schema setup as a pre-deploy command on the app service, then starts Uvicorn on Railway’s port and uses `/api/health` for readiness.
 4. Generate a public HTTPS domain for the app service if one is not already assigned. Follow the [manual verification checklist](current_progress.md) before marking the milestone complete.

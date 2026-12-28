@@ -1,0 +1,173 @@
+import asyncio
+import os
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import text
+
+from backend.db.analyses import AnalysisRepository
+from backend.db.connection import open_database
+from backend.db.schema import metadata
+from backend.services.analysis import AnalysisService
+from backend.services.contracts import Article, article_identity
+
+
+def article(url="https://example.com/news/rail"):
+    return Article(
+        title="Rail work begins",
+        source="Example News",
+        published_at=datetime.now(timezone.utc) - timedelta(days=45),
+        excerpt="Work began on Monday.",
+        url=url,
+    )
+
+
+def output():
+    return {
+        "summary": "Work on the railway began.",
+        "perspectives": {
+            "public_perception": {"label": "positive", "rationale": "Work is underway."},
+            "article_tone": {"label": "neutral", "rationale": "The excerpt states a fact."},
+            "business_impact": {
+                "label": None, "target": None, "rationale": "No business is identified."
+            },
+        },
+    }
+
+
+@pytest.fixture
+def database():
+    url = os.getenv("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Set TEST_DATABASE_URL to a real PostgreSQL database")
+    schema = f"test_analyses_{uuid4().hex}"
+    admin = open_database(url)
+    with admin.begin() as connection:
+        connection.execute(text(f"CREATE SCHEMA {schema}"))
+    scoped_url = admin.url.update_query_dict({"options": f"-csearch_path={schema}"})
+    try:
+        yield scoped_url
+    finally:
+        with admin.begin() as connection:
+            connection.execute(text(f"DROP SCHEMA {schema} CASCADE"))
+        admin.dispose()
+
+
+def test_url_identity_normalizes_without_merging_distinct_resources():
+    assert article_identity("HTTPS://EXAMPLE.COM:443/news/rail#story") == article().id
+    assert article_identity("https://example.com/news/rail?edition=2") != article().id
+    assert article_identity("https://example.com/News/rail") != article().id
+
+
+def test_same_article_has_one_owner_other_articles_proceed_and_restart_reuses(database):
+    engine = open_database(database)
+    second_engine = open_database(database)
+    metadata.create_all(engine)
+    metadata.create_all(engine)
+    first_repo = AnalysisRepository(engine)
+    second_repo = AnalysisRepository(second_engine)
+    first = article()
+    alias = article("https://EXAMPLE.com:443/news/rail#story")
+    other = article("https://example.com/news/bus")
+
+    async def exercise():
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        calls = []
+
+        async def infer(item):
+            calls.append(item.id)
+            if item.id == first.id:
+                entered.set()
+                await release.wait()
+            return output()
+
+        first_service = AnalysisService(first_repo, infer)
+        second_service = AnalysisService(second_repo, infer)
+        owner = asyncio.create_task(first_service.analyse(first))
+        try:
+            await asyncio.wait_for(entered.wait(), 5)
+            code, record = await asyncio.wait_for(second_service.analyse(alias), 5)
+            assert (code, record) == (202, {"id": first.id, "status": "processing"})
+            assert second_repo.statuses([first.id, other.id]) == {first.id: record}
+            assert (await asyncio.wait_for(second_service.analyse(other), 5))[0] == 201
+        finally:
+            release.set()
+            code, record = await owner
+
+        assert code == 201
+        assert record["article"]["url"] == first.url
+        engine.dispose()
+        second_engine.dispose()
+        restarted_engine = open_database(database)
+        try:
+            restarted = AnalysisService(AnalysisRepository(restarted_engine), infer)
+            assert await restarted.analyse(alias) == (200, record)
+            assert calls == [first.id, other.id]
+            assert record["summary"] == output()["summary"]
+            assert record["perspectives"] == output()["perspectives"]
+            assert record["analysed_at"].tzinfo is not None
+        finally:
+            restarted_engine.dispose()
+
+    try:
+        asyncio.run(exercise())
+    finally:
+        engine.dispose()
+        second_engine.dispose()
+
+
+@pytest.mark.parametrize("failure", ["provider", "invalid", "timeout"])
+def test_failure_is_not_completed_and_can_retry(database, failure, monkeypatch):
+    engine = open_database(database)
+    metadata.create_all(engine)
+    repository = AnalysisRepository(engine)
+    item = article()
+    monkeypatch.setattr("backend.services.analysis.PROVIDER_TIMEOUT_SECONDS", 0.05)
+
+    async def fail(_article):
+        if failure == "provider":
+            raise RuntimeError("private provider details")
+        if failure == "timeout":
+            await asyncio.sleep(30)
+        invalid = output()
+        invalid["perspectives"]["business_impact"]["label"] = "positive"
+        return invalid
+
+    async def succeed(_article):
+        return output()
+
+    try:
+        code, failed = asyncio.run(AnalysisService(repository, fail).analyse(item))
+        assert code == 503
+        assert failed == repository.get(item.id)
+        assert set(failed) == {"id", "status", "message"}
+        assert failed["status"] == "failed"
+        assert "private provider details" not in failed["message"]
+        code, completed = asyncio.run(AnalysisService(repository, succeed).analyse(item))
+        assert code == 201
+        assert completed["id"] == item.id
+        assert completed["status"] == "completed"
+    finally:
+        engine.dispose()
+
+
+def test_expired_owner_cannot_finish_or_overwrite_retry(database):
+    engine = open_database(database)
+    metadata.create_all(engine)
+    repository = AnalysisRepository(engine)
+    item = article()
+    try:
+        expired = repository.claim(item, timedelta(seconds=-1))
+        assert expired
+        assert repository.get(item.id)["status"] == "failed"
+        assert not repository.finish(item.id, expired, output())
+        current = repository.claim(item, timedelta(seconds=60))
+        assert current and current != expired
+        assert not repository.finish(item.id, expired)
+        assert repository.finish(item.id, current, output())
+        assert not repository.finish(item.id, expired, output())
+        assert repository.get(item.id)["status"] == "completed"
+    finally:
+        engine.dispose()

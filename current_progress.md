@@ -4,7 +4,7 @@ Sources: [assignment brief](engineering_case_study.md), [technical specification
 
 ## Resume in the next thread
 
-- Start with **Milestone 2, step 1: PostgreSQL persistence and concurrency**. Read the assignment brief and technical specification before changing the backend; the agreed UI workflow and API boundary are in the acceptance map.
+- Next: **Milestone 2, step 2: real recent-news search**. Read the assignment brief and technical specification before changing the backend; the agreed UI workflow and API boundary are in the acceptance map. The PostgreSQL repository supports attaching existing analysis statuses, but production search and analysis routes are not wired yet.
 - The local UI checkpoint is commit `1ee7a32` (not pushed in this thread). The Railway skeleton and the local demo are separate entry points: `backend.main:app` serves the skeleton; `demo.main:app` adds the mock API. To reopen the mock, run `python -m uvicorn demo.main:app --port 8013` in the workspace environment if it is not already running, and search for `rail`.
 - The technical specification and assignment brief are local untracked files; preserve and read them even though they are not in the UI checkpoint commit. Use the same workspace or carry those files over if changing workspaces.
 - Do not repeat the UI mock build or assume real services are wired up. The next acceptance evidence needs real PostgreSQL with fake providers first, then targeted live provider checks and a protected Railway deployment. No reviewer app deployment or push is pending from this thread.
@@ -23,10 +23,10 @@ Sources: [assignment brief](engineering_case_study.md), [technical specification
 
 ### 1. PostgreSQL persistence and concurrency
 
-- [ ] Define a stable article identity (provider ID or normalised canonical URL), the article metadata and excerpt to retain, and the analysis record: summary, all three assessments and rationales, business target or not-applicable state, timestamps, and processing status.
-- [ ] Add reproducible schema setup for local and Railway PostgreSQL. Put uniqueness and atomic ownership in the database. Support read-only status lookup, individual retrieval and completed-result reuse. Keep provider calls outside database transactions.
-- [ ] Specify failure and stale-claim recovery: bounded processing time, retry ownership and protection against a stale owner overwriting a newer attempt. Do not promise exactly-once provider calls after crashes or ambiguous failures.
-- [ ] Test against real PostgreSQL with fake providers: same-article requests share one result and one normal inference call; different articles are independent; failed or invalid output never appears as completed; retry recovers; completed data survives app restart.
+- [x] Define identity, article snapshot and validated analysis data. See [the persistence design](design.md#postgresql-persistence-and-ownership).
+- [x] Add initial schema setup and PostgreSQL-backed ownership, status lookup, individual retrieval and reuse. Inference runs outside database transactions. The schema command ran twice successfully on disposable local PostgreSQL; the Railway pre-deploy hook has not run.
+- [x] Use a 30-second inference timeout, a 60-second lease and token-guarded finalization. Failed attempts can be retried; expired owners cannot overwrite retries. No exactly-once provider guarantee.
+- [x] Verify this slice with fake inference and real PostgreSQL: 12 pytest checks passed, including same-article reuse during concurrent requests, unrelated-article progress, invalid output and provider failure/timeout followed by retry, stale-owner rejection, and completed-record retrieval through a fresh service and database engine. An HTTP app restart with real routes remains for step 3.
 
 ### 2. Real recent-news search
 
