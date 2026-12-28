@@ -15,14 +15,6 @@ export function element(tag, content, className) {
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const formatDate = (iso) => dates.format(new Date(iso));
 
-export function statusText(status) {
-  return {
-    completed: "Analysed · View analysis",
-    failed: "Analysis failed",
-    processing: "Analysing article…",
-  }[status] ?? "Not analysed";
-}
-
 export function articleLink(article) {
   let url;
   try {
@@ -51,14 +43,13 @@ export function articleCard(article, record, onSelect) {
   select.dataset.articleId = article.id;
   select.setAttribute("aria-pressed", "false");
   select.addEventListener("click", onSelect);
-  const status = element("p", record
-    ? `Analysed ${formatDate(record.analysed_at)} · Estimated public sentiment: ${record.perspectives.public_perception.label}`
-    : statusText(article.search_state?.status), "article-status");
   card.append(
     select,
     element("p", `${article.source} · Published ${formatDate(article.published_at)}`),
     ...(!record ? [element("p", `Article excerpt: ${articleExcerpt(article)}`)] : []),
-    status,
+    ...(record ? [element("p",
+      `Analysed ${formatDate(record.analysed_at)} · Estimated public sentiment: ${record.perspectives.public_perception.label}`,
+      "article-status")] : []),
     ...(!record ? [articleLink(article)] : []),
   );
   return card;
@@ -119,7 +110,7 @@ export function articleDetail(panel, selection, state, actions = {}) {
   );
 
   const record = state.record;
-  if (record) {
+  if (record && !actions.search) {
     const assessment = element("div", "", "assessment");
     assessment.setAttribute("aria-live", "polite");
     assessmentView(assessment, record, selection.perspective);
@@ -139,7 +130,7 @@ export function articleDetail(panel, selection, state, actions = {}) {
     element("h3", "Article analysis"),
     element("p", "AI analysis is based on the available article excerpt, not the full article.", "muted"),
     perspectiveSelector(selection, null, null, panel.id),
-    element("p", "One analysis saves all three standard perspectives. Choose which one to see first.", "muted"),
+    element("p", "Save the result to view all three perspectives in Saved Analyses, starting with your selection.", "muted"),
   );
   if (state.pending || state.error) {
     const status = element("p", state.pending || state.error, state.error ? "error" : undefined);
@@ -153,4 +144,9 @@ export function articleDetail(panel, selection, state, actions = {}) {
   action.disabled = Boolean(state.pending);
   action.addEventListener("click", state.readError ? actions.reload : actions.analyse);
   analysis.append(action);
+  if (record && !state.pending && !state.error) {
+    const ready = element("p", "Analysis ready.", "meta");
+    ready.setAttribute("role", "status");
+    analysis.append(ready, actions.bookmark(record.id));
+  }
 }

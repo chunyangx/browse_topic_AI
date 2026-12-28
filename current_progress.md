@@ -41,6 +41,10 @@ Implementation: `5f233f5`. Additional cross-row isolation test: `09e0f3b`.
 
 ### 3. Real analysis, retrieval and bookmarks
 
+**Local manual acceptance:** The owner confirmed a real search and analysis, then tested switching perspectives, saving and reopening a bookmark after reload, and removing the bookmark without deleting the shared analysis. Separate-browser bookmark isolation and the remaining browser checks below are not yet verified.
+
+**UI revision:** Search no longer displays shared analysis status or automatically reads existing analyses on selection. The explicit Analyse Article action still persists or reuses the shared result; a separate Save Analysis click adds the browser bookmark. Analysis content appears only in Saved Analyses.
+
 - [x] Resolve the article ID submitted to `POST /api/analyses` to server-controlled article material obtained from GNews. Reject client-provided URLs and excerpts; never fetch publisher pages or repeat search from POST. New analyses use a bounded process-local cache; retries use the original PostgreSQL snapshot. All 24 tests passed with disposable PostgreSQL 16 and mocked providers, including unknown/expired IDs and reuse after a fresh app instance. No live provider calls were made.
 - [x] Integrate the OpenAI SDK with configurable model (default `gpt-6-luna`). Send headline and excerpt separately from fixed instructions, without tools. Use a 30-second deadline, no automatic retries, and reject refusals, incomplete or malformed output and provider failures.
 - [x] Make one request for the factual summary plus Public perception, Article tone and Business impact. Validate output independently before persistence, including rationales and business-impact applicability. All 31 tests passed with disposable PostgreSQL 16 and mocked provider responses.

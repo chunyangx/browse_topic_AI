@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { articleCard, articleDetail, defaultPerspective, element, statusText } from "./article-view.js";
+import { articleCard, articleDetail, defaultPerspective, element } from "./article-view.js";
 
 const byId = (id) => document.getElementById(id);
 const searchForm = byId("search-form");
@@ -41,6 +41,9 @@ function bookmarkControl(id) {
       localStorage.setItem(bookmarkKey, JSON.stringify(
         removing ? ids.filter((savedId) => savedId !== id) : [id, ...ids],
       ));
+      if (!removing && searchSelection?.article.id === id) {
+        getState(searchSelection.article).savedPerspective = searchSelection.perspective;
+      }
       button.textContent = removing ? "Save Analysis" : "Remove bookmark";
       feedback.textContent = removing ? "Bookmark removed." : "Saved on this browser.";
       if (location.hash === "#saved") {
@@ -76,17 +79,12 @@ function renderSearchDetail(focusHeading = false) {
     analyse: () => updateAnalysis(article, true),
     reload: () => updateAnalysis(article, false),
     bookmark: bookmarkControl,
+    search: true,
   });
   if (focusHeading) searchPanel.querySelector("h2")?.focus();
 }
 
 function refreshAnalysis(article) {
-  const state = getState(article);
-  const button = [...results.querySelectorAll("button[data-article-id]")]
-    .find((item) => item.dataset.articleId === article.id);
-  const status = state.record ? "completed" : state.pending ? "processing"
-    : state.error && !state.readError ? "failed" : state.reference?.status;
-  if (button) button.parentElement.querySelector(".article-status").textContent = statusText(status);
   if (searchSelection?.article.id === article.id) {
     const restoreFocus = searchPanel.contains(document.activeElement);
     renderSearchDetail(restoreFocus);
@@ -95,7 +93,7 @@ function refreshAnalysis(article) {
 
 async function updateAnalysis(article, generate) {
   const state = getState(article);
-  if (state.pending || state.record) return;
+  if (state.pending) return;
   let reading = !generate;
   state.error = null;
   state.readError = false;
@@ -132,10 +130,6 @@ function selectSearchArticle(article) {
   searchSelection = { article, perspective: defaultPerspective };
   markSelected(results, article.id);
   renderSearchDetail(true);
-  const state = getState(article);
-  if (!state.record && ["completed", "processing"].includes(state.reference?.status)) {
-    updateAnalysis(article, false);
-  }
 }
 
 searchForm.addEventListener("submit", async (event) => {
@@ -162,14 +156,7 @@ searchForm.addEventListener("submit", async (event) => {
       ? `${articles.length} ${articles.length === 1 ? "article" : "articles"} for “${query}”`
       : `No recent articles found for “${query}”. Try another topic.`;
     for (const article of articles) {
-      const state = getState(article);
-      state.reference = article.search_state;
-      if (article.search_state?.status === "failed" && !state.pending && !state.record) {
-        state.error = "The previous analysis failed. Try again.";
-        state.readError = false;
-      }
       results.append(articleCard(article, null, () => selectSearchArticle(article)));
-      refreshAnalysis(article);
     }
   } catch (error) {
     status.className = "error";
@@ -209,10 +196,8 @@ async function loadCollection() {
     back.hidden = Boolean(analyses.length);
     for (const record of analyses) {
       const { article } = record;
-      getState(article).record = record;
-      refreshAnalysis(article);
       savedList.append(articleCard(article, record, () => {
-        const savedSelection = { article, perspective: defaultPerspective };
+        const savedSelection = { article, perspective: states.get(article.id)?.savedPerspective ?? defaultPerspective };
         markSelected(savedList, article.id);
         articleDetail(savedPanel, savedSelection, { record }, {
           back: () => focusSelected(savedList),
