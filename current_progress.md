@@ -7,7 +7,7 @@ Sources: [assignment brief](engineering_case_study.md), [technical specification
 - Next: **Milestone 2, step 2: real recent-news search**. Read the assignment brief and technical specification before changing the backend; the agreed UI workflow and API boundary are in the acceptance map. The PostgreSQL repository supports attaching existing analysis statuses, but production search and analysis routes are not wired yet.
 - The local UI checkpoint is commit `1ee7a32` (not pushed in this thread). The Railway skeleton and the local demo are separate entry points: `backend.main:app` serves the skeleton; `demo.main:app` adds the mock API. To reopen the mock, run `python -m uvicorn demo.main:app --port 8013` in the workspace environment if it is not already running, and search for `rail`.
 - The technical specification and assignment brief are local untracked files; preserve and read them even though they are not in the UI checkpoint commit. Use the same workspace or carry those files over if changing workspaces.
-- Do not repeat the UI mock build or assume real services are wired up. The next acceptance evidence needs real PostgreSQL with fake providers first, then targeted live provider checks and a protected Railway deployment. No reviewer app deployment or push is pending from this thread.
+- Do not repeat the UI mock build or assume real services are wired up. The PostgreSQL slice has passed its local checks with fake inference. Next, verify GNews access and search with stored analysis statuses; protected Railway deployment remains gated on the complete workflow. Nothing was pushed or deployed in the database thread.
 
 ## Milestone 1 — deployment skeleton (complete)
 
@@ -21,7 +21,9 @@ Sources: [assignment brief](engineering_case_study.md), [technical specification
 
 **Deployment decision:** Start with PostgreSQL because durable article identity and analysis ownership are the foundation for search status, reuse and retry. Build and verify each slice locally. Deploy the first working provider-backed version to protected Railway once the local deployment gate below passes; do not deploy the mock as the reviewer app.
 
-### 1. PostgreSQL persistence and concurrency
+### 1. PostgreSQL persistence and concurrency (complete locally)
+
+Implementation: `5f233f5`. Additional cross-row isolation test: `09e0f3b`.
 
 - [x] Define identity, article snapshot and validated analysis data. See [the persistence design](design.md#postgresql-persistence-and-ownership).
 - [x] Add initial schema setup and PostgreSQL-backed ownership, status lookup, individual retrieval and reuse. Inference runs outside database transactions. The schema command ran twice successfully on disposable local PostgreSQL; the Railway pre-deploy hook has not run.
@@ -52,5 +54,9 @@ Sources: [assignment brief](engineering_case_study.md), [technical specification
 - [ ] In a fresh browser, verify unauthenticated access is rejected and authenticated search, analysis, reuse and bookmark retrieval work with real services. Check persistence after reload and app restart, safe failure feedback, the UI disclosures, and the deployment's availability and quota limits.
 - [ ] Do a separate acceptance pass against the original brief and technical spec. Record tests run, actual results, and anything unverified. Reproduce setup from the README and ensure it covers environment variables, PostgreSQL/schema setup, tests, deployment, API contracts and trade-offs.
 - [ ] Verify the intended GitHub revision and live app URL. If the repository is private, verify access for `nicholas-greenwood`, `mohammad-chaudry`, and `JakeMartin-ICL`. Provide reviewer credentials separately and keep the app available for review. No submission on the owner's behalf without direction.
+
+### End-of-Milestone 2 design review (optional)
+
+- [ ] Revisit the single-table design versus two PostgreSQL tables: one for durable article snapshots and completed analyses, and one for temporary processing claims (`claim_token` and `lease_until`). Keep the implemented single-table design until core Milestone 2 acceptance passes. Decide whether separating claim state is worth the extra schema and transaction complexity; either design must preserve atomic ownership, stale-owner protection and completed-result reuse. This is a review item, not a requirement to migrate.
 
 **Deferred:** Custom perspectives, extra filters and visual polish, and the optional walkthrough. No individual accounts, scraping, or shared-history view.
