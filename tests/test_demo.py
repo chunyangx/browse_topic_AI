@@ -6,7 +6,7 @@ from httpx import ASGITransport, AsyncClient
 from demo import main
 
 
-def test_search_and_saved_history_have_different_date_windows():
+def test_search_does_not_create_saved_history():
     with TestClient(main.app) as client:
         assert "Local demo" in client.get("/").text
         assert client.get("/api/news", params={"q": "   "}).status_code == 422
@@ -15,8 +15,7 @@ def test_search_and_saved_history_have_different_date_windows():
         articles = client.get("/api/news", params={"q": "rail"}).json()["articles"]
         assert [article["id"] for article in articles] == ["rail", "consultation"]
         assert articles[0]["published_at"] > articles[1]["published_at"]
-        history = client.get("/api/analyses").json()["analyses"]
-        assert any(record["article"]["id"] == "archive" for record in history)
+        assert client.get("/api/analyses").json() == {"analyses": []}
 
 
 def test_analysis_failure_retry_and_reuse(monkeypatch):

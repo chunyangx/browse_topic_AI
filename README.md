@@ -10,9 +10,9 @@ After installing the dependencies below, run:
 python -m uvicorn demo.main:app --port 8012
 ```
 
-Open <http://127.0.0.1:8012/> and search for `rail`. Select an article, pick a perspective, and click **Analyse Article**. Open **Saved Analyses** to find the result alongside an older example that does not appear in search. Reloading the page retains the demo results; restarting the server resets them. All articles, links and assessments are fictional examples. No database or API keys are needed for the demo workflows.
+Open <http://127.0.0.1:8012/> and search for `rail`. Select an article, pick a perspective, and click **Analyse Article**. **Saved Analyses** starts empty and shows only completed analyses. Reloading the page retains the demo results; restarting the server resets them. All articles, links and assessments are fictional examples. No database or API keys are needed for the demo workflows.
 
-To check a failure or empty state, set `DEMO_SCENARIO` before running the same command: `analysis-error` fails the first analysis per article (retry succeeds), `search-error` returns a search error, and `empty` starts without saved analyses. See [design.md](design.md) for the HTTP contract and acceptance checks.
+To check other states, set `DEMO_SCENARIO` before running the same command: `analysis-error` fails the first analysis per article (retry succeeds), `search-error` returns a search error, and `archive` explicitly preloads an older analysis that does not appear in search. See [design.md](design.md) for the HTTP contract and acceptance checks.
 
 ## Run locally
 

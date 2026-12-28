@@ -19,7 +19,7 @@ app = create_app(demo=True)
 fixtures = records()
 scenario = getenv("DEMO_SCENARIO", "normal")
 analyses = {}
-if scenario != "empty":
+if scenario == "archive":
     analyses["archive"] = {
         "id": "archive",
         "status": "completed",
