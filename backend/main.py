@@ -6,12 +6,15 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from openai import AsyncOpenAI
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.api.analyses import router as analyses_router
 from backend.api.news import router as news_router
 from backend.db.connection import open_database
+from backend.providers.openai_analysis import DEFAULT_MODEL, OpenAIAnalysis
+from backend.services.analysis import PROVIDER_TIMEOUT_SECONDS
 from backend.services.snapshots import RecentSnapshots
 
 
@@ -28,9 +31,22 @@ async def lifespan(app: FastAPI):
     except (SQLAlchemyError, ValueError):
         # Do not log a malformed URL: it may contain a password.
         pass
+    openai_client = None
     try:
+        api_key = getenv("OPENAI_API_KEY", "").strip()
+        if not app.state.demo and app.state.infer is None and api_key:
+            openai_client = AsyncOpenAI(
+                api_key=api_key,
+                timeout=PROVIDER_TIMEOUT_SECONDS,
+                max_retries=0,
+            )
+            model = getenv("OPENAI_MODEL", "").strip() or DEFAULT_MODEL
+            app.state.infer = OpenAIAnalysis(openai_client, model)
         yield
     finally:
+        if openai_client is not None:
+            app.state.infer = None
+            await openai_client.close()
         if app.state.database is not None:
             app.state.database.dispose()
 

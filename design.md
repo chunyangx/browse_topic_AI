@@ -24,9 +24,13 @@ The [technical specification](TECHNICAL_SPEC.md) defines the product and final a
 
 The ordinary app serves real search and accepts only an `article_id` on the analysis POST. Search keeps up to 1,000 validated GNews snapshots in process memory for 30 minutes per article, evicting the oldest entries when full. It still writes nothing to PostgreSQL. POST checks PostgreSQL first to reuse completed or active results and to recover the original snapshot on retry. A first analysis requires a cached snapshot; if it is unavailable, the API returns 404 and asks the user to search again. POST never fetches publishers or repeats a GNews search. Publisher links are for browser navigation; provider text is rendered as plain text.
 
-New snapshots do not survive restarts and are not shared between workers. Run a single app worker for this implementation; multiple workers would require shared snapshot storage. Persisted analysis records do not depend on the cache. The OpenAI adapter and read-only retrieval route are still pending.
+New snapshots do not survive restarts and are not shared between workers. Run a single app worker for this implementation; multiple workers would require shared snapshot storage. Persisted analysis records do not depend on the cache. The read-only retrieval route is still pending.
 
 Acceptance: search using a mocked GNews response, submit the returned ID, and check that the analysis boundary receives precisely the server snapshot. Extra fields and malformed IDs return 422; unknown or expired IDs return 404 without reaching inference. With real PostgreSQL, retry a failed record using its stored snapshot without searching again, then verify that a fresh app instance can reuse the completed result.
+
+### OpenAI input and output boundary
+
+The Responses API receives fixed developer instructions and a separate JSON payload containing only the headline and excerpt. Article material is evidence, not instructions; no publisher URL, API keys, or tools are supplied in the model input. One request asks for the summary and all three perspectives using structured output. The adapter rejects incomplete responses and refusals; the service independently validates the result before persistence. This checks structure and business-impact consistency, not factual grounding. No extra screening or generation request is made.
 
 The demo stores records only in one process; browser reloads retain them, but restarting the server resets them. Demo coordination does not establish the final PostgreSQL concurrency guarantees. The ordinary Railway entry point does not load the demo API or fixtures.
 

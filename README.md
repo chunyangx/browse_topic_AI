@@ -45,7 +45,9 @@ Open <http://127.0.0.1:8000/> for the frontend and <http://127.0.0.1:8000/api/he
 
 To smoke-test real search, submit `energy` once and select a result. Check newest-first timestamps, the 30-day and 12-hour disclosures, the excerpt, and the original publisher link. The [API docs](http://127.0.0.1:8000/docs) also expose the search route. GNews's free tier allows 100 requests per day; use mocks for routine tests instead of repeating live searches.
 
-**Current boundary:** Real search and article selection work locally. The analysis POST accepts only the article ID and resolves it to a server-controlled snapshot. For a first analysis, search again if the snapshot expired or the server restarted. The OpenAI adapter and retrieval route are not wired yet; use the local demo to exercise the complete workflow. See [design.md](design.md) and [current_progress.md](current_progress.md) for the contract and handoff.
+Set `OPENAI_API_KEY` server-side to enable generation. `OPENAI_MODEL` is optional and defaults to `gpt-6-luna`. Analyse Article submits only the article ID. The adapter sends the stored headline and excerpt as untrusted source material, separately from the analysis instructions, with no tools. One request returns a summary and all three perspectives; only a complete, validated result is saved. Generation has a 30-second deadline and no automatic retries.
+
+**Current boundary:** Search and analysis creation are wired locally, but the read-only analysis retrieval route is pending. For a first analysis, search again if the snapshot expired or the server restarted. Use the local demo to exercise the complete workflow. See [design.md](design.md) and [current_progress.md](current_progress.md) for the contract and handoff.
 
 ## Tests
 
