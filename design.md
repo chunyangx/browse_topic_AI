@@ -1,6 +1,6 @@
-# Milestone 2 UI checkpoint
+# Product workflow and API design
 
-The [technical specification](TECHNICAL_SPEC.md) defines the product and final acceptance criteria. This checkpoint exercises both workflows against an opt-in, fictional-data FastAPI app. The frontend uses the same relative REST URLs regardless of how the backend is run.
+The [technical specification](TECHNICAL_SPEC.md) defines the product and final acceptance criteria. The standard FastAPI app serves both workflows with real providers and PostgreSQL. An opt-in demo uses fictional data through the same relative REST URLs. See [current progress](current_progress.md) for which acceptance checks have run.
 
 | Requirement | User action and API | Check |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ The demo stores records only in one process; browser reloads retain them, but re
 
 Keep shared analyses and personal bookmarks separate. **Analyse Article** creates or reuses the shared record and shows it in Search News. The tab stores only the requested ID in session storage, allowing that tab to reopen the result after reload; database availability alone never reveals a result to a new session. Only **Save Analysis** adds a persistent browser bookmark. Saved Analyses retrieves bookmarked records through `GET /api/analyses/{id}`. Saving or removing a bookmark updates only browser storage, without triggering inference or deleting a shared record.
 
-Acceptance: generate a result and confirm the personal list stays empty until Save is clicked. Reload to confirm the bookmark persists, then open a separate browser profile to confirm the bookmark is absent there while the shared result remains available through search. Remove the bookmark and confirm the shared result still opens. No accounts or cross-device sync are proposed. This does not change the Milestone 2 workflow or acceptance checks above.
+Acceptance: generate a result and confirm the personal list stays empty until Save is clicked. Reload to confirm the bookmark persists. Open a separate browser profile: neither the bookmark nor the analysis should appear automatically, but clicking Analyse Article should reuse the shared result. Remove the bookmark and confirm the shared result still opens. No accounts or cross-device sync are provided.
 
 ## PostgreSQL persistence and ownership
 

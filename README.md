@@ -1,6 +1,6 @@
 # Browse Topic AI
 
-A shared workspace for discovering recent news and retrieving AI article analyses. The standard app supports real news search with GNews and PostgreSQL status lookup. The local demo exercises the full workflow with fictional data while real AI analysis and retrieval routes are being built.
+A shared workspace for discovering recent news and requesting AI article analyses. The standard app searches GNews, generates analyses with OpenAI, and stores and retrieves them in PostgreSQL. An optional local demo runs the same interface with fictional data and no provider credentials.
 
 ## Try the local UI demo
 
@@ -14,7 +14,7 @@ Open <http://127.0.0.1:8012/> and search for `rail`. Select an article, pick a p
 
 To check other states, set `DEMO_SCENARIO` before running the same command: `analysis-error` fails the first analysis per article (retry succeeds), `search-error` returns a search error, and `archive` explicitly preloads an older analysis for API checks outside the search window. See [design.md](design.md) for the HTTP contract and acceptance checks.
 
-**Saved Analyses** is personal to the current browser profile. Bookmarks survive reloads but do not sync across devices; removing one does not delete the shared analysis. After a demo server restart, a bookmark may point to an analysis that is no longer available.
+Search News only shows analyses explicitly requested in that tab session. The same tab can restore its results after a reload. **Save Analysis** is a separate action: it adds a persistent bookmark to **Saved Analyses** for the current browser profile. Bookmarks do not sync across devices; removing one does not delete the shared analysis. After a demo server restart, a bookmark may point to an analysis that is no longer available.
 
 ## Run locally
 

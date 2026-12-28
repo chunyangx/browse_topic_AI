@@ -4,10 +4,10 @@ Sources: [assignment brief](engineering_case_study.md), [technical specification
 
 ## Resume in the next thread
 
-- In progress: **Milestone 2, step 3: real analysis and retrieval**. Real search, analysis POST, and read-only GET are wired locally. Next is browser acceptance of the complete workflow. The live OpenAI smoke passed with the owner's personal key, which is authorized for interim testing; the assignment key still has a project spend-limit blocker.
-- The local UI checkpoint is commit `1ee7a32`. `backend.main:app` now serves real search when configured locally; Railway is still on the deployment skeleton. The separate `demo.main:app` serves the mock workflow. To reopen the mock, run `python -m uvicorn demo.main:app --port 8013` and search for `rail`.
-- The technical specification and assignment brief are local untracked files; preserve and read them even though they are not in the UI checkpoint commit. Use the same workspace or carry those files over if changing workspaces.
-- Protected Railway deployment remains gated on the complete workflow. Nothing in the real search slice was pushed or deployed.
+- **OpenAI integration is implemented and verified locally.** Real search, analysis POST, and read-only GET are wired. The live Luna smoke and the owner's real browser workflow used the personal key for interim testing. Run one generation smoke with the assignment credential once Aries replaces it or restores quota.
+- **Remaining before handover:** finish the open browser acceptance checks in step 3, then protect and deploy the real app to Railway and run hosted acceptance in step 4. Railway is still on the deployment skeleton; the provider-backed implementation has not been pushed or deployed.
+- The standard entrypoint is `backend.main:app`; see the [local setup](README.md#run-locally). The separate `demo.main:app` is for fictional-data checks with no provider calls.
+- The technical specification and assignment brief are local untracked files. Preserve them and carry them over if changing workspaces.
 
 ## Milestone 1 — deployment skeleton (complete)
 
@@ -17,7 +17,7 @@ Sources: [assignment brief](engineering_case_study.md), [technical specification
 
 ## Milestone 2 — complete product (in progress)
 
-**Done:** The local UI demo exercises search, explicit analysis, perspective switching, recovery after a simulated failure, and browser-local bookmarks. The UI now has only **Search News** and **Saved Analyses**. Shared results remain reusable through search; the personal list contains only explicitly bookmarked analyses. Browser checks used fictional data and do not establish real provider access, PostgreSQL persistence, or hosted reviewer access.
+**Done locally:** Real search, explicit OpenAI analysis, perspective switching, and browser-local bookmarks work on the standard app. Automated PostgreSQL tests cover persistence and ownership; the real browser checks and fixture-backed follow-up checks are listed in step 3. Hosted reviewer access is not yet verified.
 
 **Deployment decision:** Start with PostgreSQL because durable article identity and analysis ownership are the foundation for search status, reuse and retry. Build and verify each slice locally. Deploy the first working provider-backed version to protected Railway once the local deployment gate below passes; do not deploy the mock as the reviewer app.
 
@@ -44,6 +44,8 @@ Implementation: `5f233f5`. Additional cross-row isolation test: `09e0f3b`.
 **Local manual acceptance:** The owner confirmed a real search and analysis, then tested switching perspectives, saving and reopening a bookmark after reload, and removing the bookmark without deleting the shared analysis. Separate-browser bookmark isolation and the remaining browser checks below are not yet verified.
 
 **UI revision:** Search does not advertise shared analysis status. An explicit Analyse Article click persists or reuses the shared result and displays it in Search News. The requesting tab remembers the ID in session storage across reloads. A fresh session does not display a result merely because it exists in PostgreSQL. A separate Save Analysis click adds the persistent browser bookmark.
+
+**Revised-flow acceptance:** The owner confirmed that an existing analysis was not shown automatically in an incognito browser and reported that the other behavior matched expectations. A separate fixture-backed browser check verified that the requesting tab restores the result after reload with a GET only. This does not by itself verify that clicking Analyse Article in incognito reuses the real database result.
 
 - [x] Resolve the article ID submitted to `POST /api/analyses` to server-controlled article material obtained from GNews. Reject client-provided URLs and excerpts; never fetch publisher pages or repeat search from POST. New analyses use a bounded process-local cache; retries use the original PostgreSQL snapshot. All 24 tests passed with disposable PostgreSQL 16 and mocked providers, including unknown/expired IDs and reuse after a fresh app instance. No live provider calls were made.
 - [x] Integrate the OpenAI SDK with configurable model (default `gpt-6-luna`). Send headline and excerpt separately from fixed instructions, without tools. Use a 30-second deadline, no automatic retries, and reject refusals, incomplete or malformed output and provider failures.
