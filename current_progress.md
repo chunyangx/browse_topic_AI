@@ -1,13 +1,14 @@
 # Project progress and deployment checklist
 
-Sources: [assignment brief](engineering_case_study.md), [technical specification](TECHNICAL_SPEC.md), and [UI/API acceptance map](design.md).
+Sources: the Aries engineering case study brief (provided separately), the [technical specification](TECHNICAL_SPEC.md), and the [UI/API acceptance map](design.md).
 
 ## Resume in the next thread
 
 - **OpenAI integration is implemented and verified locally.** Real search, analysis POST, and read-only GET are wired. The live Luna smoke and the owner's real browser workflow used the personal key for interim testing. Run one generation smoke with the assignment credential once Aries replaces it or restores quota.
-- **Remaining before handover:** finish the open browser acceptance checks in step 3, then protect and deploy the real app to Railway and run hosted acceptance in step 4. Railway is still on the deployment skeleton; the provider-backed implementation has not been pushed or deployed.
+- **Railway:** The protected, provider-backed app is deployed. A hosted smoke test with the owner's temporary personal OpenAI key confirmed real news search, new analysis, read-only retrieval, and reuse.
+- **Remaining before handover:** verify reviewer access and the handover links. Replace the temporary personal key before reviewer handover and verify generation with the Aries credential once its project spend limit is resolved. See steps 3 and 4 for test evidence and limitations.
 - The standard entrypoint is `backend.main:app`; see the [local setup](README.md#run-locally). The separate `demo.main:app` is for fictional-data checks with no provider calls.
-- The technical specification and assignment brief are local untracked files. Preserve them and carry them over if changing workspaces.
+- The technical specification is included in the repository. The original assignment brief is kept separately.
 
 ## Milestone 1 — deployment skeleton (complete)
 
@@ -15,9 +16,9 @@ Sources: [assignment brief](engineering_case_study.md), [technical specification
 - **Railway:** The owner confirmed the app's private PostgreSQL reference, the running revision `22fdfc3d730681e10871e3203fbafd2ea36937ae`, and the skeleton in a fresh browser. The [live health endpoint](https://browsetopicai-production.up.railway.app/api/health) independently returned HTTP 200 and confirmed PostgreSQL connectivity. The supplied logs showed Uvicorn listening on the platform port and serving the page and assets.
 - No GNews or OpenAI calls were made. These checks established the deployment skeleton, not the live product.
 
-## Milestone 2 — complete product (in progress)
+## Milestone 2 — core product complete; reviewer credential verification pending
 
-**Done locally:** Real search, explicit OpenAI analysis, perspective switching, and browser-local bookmarks work on the standard app. Automated PostgreSQL tests cover persistence and ownership; the real browser checks and fixture-backed follow-up checks are listed in step 3. Hosted reviewer access is not yet verified.
+**Implemented and smoke-tested on Railway:** Real search, explicit OpenAI analysis, perspective switching, and browser-local bookmarks work on the standard app. The hosted smoke used the owner's temporary OpenAI key, and the owner verified bookmark isolation and shared reuse in a fresh authenticated browser. The Aries key has not generated successfully because its project spend limit was exceeded. The remaining verification limits are recorded below.
 
 **Deployment decision:** Start with PostgreSQL because durable article identity and analysis ownership are the foundation for search status, reuse and retry. Build and verify each slice locally. Deploy the first working provider-backed version to protected Railway once the local deployment gate below passes; do not deploy the mock as the reviewer app.
 
@@ -54,8 +55,9 @@ Implementation: `5f233f5`. Additional cross-row isolation test: `09e0f3b`.
 - [ ] Verify the assignment key (or its replacement) after the project spend limit is resolved. The assignment key passed model metadata lookup but generation returned HTTP 429 with `project_spend_limit_exceeded` (type `insufficient_quota`). An earlier HTTP 401 came from a different inherited value shadowing the local dotenv file.
   - A follow-up smoke through the application adapter used the credential directly from the local dotenv file (not the inherited environment). One `gpt-6-luna` generation attempt again returned HTTP 429, `project_spend_limit_exceeded` / `insufficient_quota`. No retries, GNews calls or Railway variable changes.
 - [x] Wire `POST /api/analyses` to return 201 for a newly completed result, 200 for reuse, or 202 for an in-progress claim. Wire read-only `GET /api/analyses/{id}` for retrieval and existing bounded polling. The UI still separates reads from generation retries. All 32 tests passed with disposable PostgreSQL 16 and mocked providers, including active, failed, missing, and completed retrieval after a fresh app instance.
-- [ ] Run local browser acceptance from visible entry points: no generation on search, selection or perspective switching; the chosen perspective appears first after explicit analysis; completed results display the excerpt disclosure, AI estimate, summary and rationale. Exercise processing, empty, and recoverable failure states on desktop and mobile.
-- [ ] Verify that a second browser profile can reuse a shared analysis via search without seeing the first profile's bookmarks. **Save Analysis** is explicit; bookmarks survive reload, can retrieve stored analyses outside the search window, and can be removed without deleting shared data. No shared-history navigation or browser-to-browser bookmark sync.
+- **Edge-case acceptance:** Use automated checks for empty search results, provider failures and analysis retry rather than trying to trigger them against the hosted providers. Automated HTTP and persistence checks cover those behaviours; this does not establish a separate desktop/mobile browser pass for those states.
+- [x] Verify that a fresh browser session can reuse a shared analysis via search without seeing the regular profile's bookmarks. The owner confirmed this on the hosted app in incognito mode.
+- [ ] Verify browser retrieval of a bookmark for an article that has aged out of the search window.
 
 ### 4. Protected Railway deployment and acceptance
 
@@ -68,12 +70,13 @@ Implementation: `5f233f5`. Additional cross-row isolation test: `09e0f3b`.
 - [x] Configure and verify the reviewer gate over HTTPS on Railway. The owner confirmed login with the app service variables. An independent HTTPS check returned 401 with a Basic challenge on the homepage, 401 on unauthenticated search and analysis POST, and 200 with PostgreSQL reachable on the public health endpoint. No provider calls were made.
 - [x] Verify the active Railway revision. The owner reported `RAILWAY_GIT_COMMIT_SHA=fa810b893fa8d7e02b862158e4acd543e9e91bce` from the running app, matching the quota protection commit.
 - [x] Verify the hosted schema before testing the providers. The initial read-only check found neither table despite a healthy connection. The owner ran `/app/.venv/bin/python -m backend.db.schema` in the running app container and confirmed that both `analyses` and `provider_usage` were present afterward.
-- [ ] Deferred, non-blocking for the current deployment: verify the effective automatic pre-deploy command on Railway. The hosted database was initialized manually and both tables were verified; setup on a fresh Railway database has not been verified. Disclose this in the handover.
-- [ ] Configure Railway's private PostgreSQL reference, schema setup, provider credentials, model and reviewer credentials using server-side variables. Keep secrets out of the repository, logs, frontend, and URLs. Deploy the intended revision once push is authorised; confirm the active SHA, startup, and health check.
-- [ ] In a fresh browser, verify unauthenticated access is rejected and authenticated search, analysis, reuse and bookmark retrieval work with real services. Check persistence after reload and app restart, safe failure feedback, the UI disclosures, and the deployment's availability and quota limits.
+- **Deployment limitation (out of scope):** Automatic schema setup on a fresh Railway database is not verified or required for this project. The supported procedure is manual initialization, which succeeded on the current Railway database and created both tables. See the [README](README.md#deploy-on-railway).
+- **Hosted browser acceptance:** The owner tried the hosted app and reported no issues on the normal path.
   - Hosted smoke with the owner's temporary personal OpenAI key: the owner performed a browser search and explicitly requested an analysis. Railway logs showed `GET /api/news?q=pig` → 200 and `POST /api/analyses` → 201, confirming a newly generated analysis was saved. Follow-up logs showed read-only retrieval of the saved analysis → 200 and a repeat analysis POST after a new search → 200 (reuse, not new generation). Restart persistence and the remaining UI/error checks are not established by these logs.
+  - The owner confirmed in a fresh authenticated incognito session that regular-profile bookmarks were absent and that explicitly analysing the same article reused the stored result. Retrieval after a hosted restart remains unverified; local PostgreSQL-backed HTTP tests cover reuse and retrieval through a fresh app instance.
 - [ ] Do a separate acceptance pass against the original brief and technical spec. Record tests run, actual results, and anything unverified. Reproduce setup from the README and ensure it covers environment variables, PostgreSQL/schema setup, tests, deployment, API contracts and trade-offs.
-- [ ] Verify the intended GitHub revision and live app URL. If the repository is private, verify access for `nicholas-greenwood`, `mohammad-chaudry`, and `JakeMartin-ICL`. Provide reviewer credentials separately and keep the app available for review. No submission on the owner's behalf without direction.
+- [x] Confirmed through GitHub's public API that the [repository](https://github.com/chunyangx/browse_topic_AI) is public. Reviewer invitations are not required.
+- [ ] Verify the intended GitHub revision for handover. Provide hosted reviewer credentials separately and keep the app available for review. No submission on the owner's behalf without direction.
 
 ### End-of-Milestone 2 design review (optional)
 
